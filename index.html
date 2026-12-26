@@ -4,71 +4,136 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Mensualidad">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>Mensualidad</title>
 </head>
 <body>
-  <h1>Mensualidad</h1>
-  <p id="estado">Cargando…</p>
-  <nav id="pestanas">
-    <button id="ver-movs" aria-pressed="true">Movimientos</button>
-    <button id="ver-graf" aria-pressed="false">Gráficos</button>
-  </nav>
+  <header id="cabecera">
+    <h1 id="titulo">Resumen</h1>
+    <button id="sincronizar" aria-label="Sincronizar" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg>
+    </button>
+  </header>
+  <p id="estado" role="status">Cargando…</p>
 
-  <main id="vista-movs">
-    <p>
-      <button id="sincronizar" disabled>Sincronizar</button>
-      <label>Mes <select id="mes"></select></label>
-    </p>
+  <main id="vista-resumen">
+    <section class="tarjeta tarjeta-hero">
+      <small class="suave" id="resumen-mes"></small>
+      <p class="total" id="resumen-ahorro"></p>
+      <p class="suave">Ahorro del mes</p>
+      <div class="dos">
+        <div><small class="suave">Ingresos</small><strong class="ingreso" id="resumen-ingresos"></strong></div>
+        <div><small class="suave">Gastos</small><strong id="resumen-gastos"></strong></div>
+      </div>
+      <p class="suave" id="resumen-comparacion"></p>
+    </section>
+
+    <section id="resumen-pendientes" class="tarjeta aviso" hidden>
+      <span id="resumen-pendientes-texto"></span>
+      <button id="resumen-categorizar" class="boton">Categorizar</button>
+    </section>
+
+    <h2 class="titulo-grupo">Gastos por categoría</h2>
+    <ul id="resumen-categorias" class="grupo"></ul>
+    <p id="resumen-sin-gastos" class="vacio">Todavía no hay gastos este mes.</p>
+
+    <h2 class="titulo-grupo">Últimos movimientos</h2>
+    <ul id="resumen-ultimos" class="grupo"></ul>
+    <p><button id="resumen-ver-todos">Ver todos los movimientos</button></p>
+  </main>
+
+  <main id="vista-movs" hidden>
+    <div class="selector">
+      <button id="mes-anterior" aria-label="Mes anterior">‹</button>
+      <strong id="mes-rotulo"></strong>
+      <button id="mes-siguiente" aria-label="Mes siguiente">›</button>
+    </div>
     <section id="totales"></section>
-    <p><label><input type="checkbox" id="sin-categoria"> Solo gastos sin categoría</label></p>
-    <ul id="lista"></ul>
+    <div id="filtros" class="fichas" role="group" aria-label="Filtrar"></div>
+    <div id="lista"></div>
   </main>
 
   <main id="vista-graf" hidden>
-    <p class="controles">
-      <select id="periodo" aria-label="Período">
-        <option value="semana">Semana</option>
-        <option value="mes" selected>Mes</option>
-        <option value="anio">Año</option>
-      </select>
+    <div id="periodos" class="segmentos" role="group" aria-label="Período">
+      <button data-periodo="semana">Semana</button>
+      <button data-periodo="mes">Mes</button>
+      <button data-periodo="anio">Año</button>
+    </div>
+    <div class="selector">
       <button id="anterior" aria-label="Período anterior">‹</button>
       <strong id="rotulo"></strong>
       <button id="siguiente" aria-label="Período siguiente">›</button>
-      <select id="moneda" aria-label="Moneda"></select>
-    </p>
-    <p id="resumen-graf"></p>
-    <svg id="grafico-tiempo" role="img" viewBox="0 0 320 150"></svg>
-    <p id="detalle-barra" aria-live="polite"></p>
-    <h2>Gastos por categoría</h2>
-    <ul id="categorias-graf"></ul>
-    <details>
+    </div>
+    <select id="moneda" aria-label="Moneda" hidden></select>
+    <section class="tarjeta tarjeta-grafico">
+      <small class="suave">Gastos</small>
+      <p id="total-graf" class="total"></p>
+      <p id="comparacion-graf" class="suave"></p>
+      <svg id="grafico-tiempo" role="img" viewBox="0 0 320 150"></svg>
+      <p id="detalle-barra" aria-live="polite"></p>
+    </section>
+    <h2 class="titulo-grupo">Por categoría</h2>
+    <ul id="categorias-graf" class="grupo"></ul>
+    <details class="tarjeta tabla-detalle">
       <summary>Ver como tabla</summary>
       <table id="tabla"></table>
     </details>
   </main>
 
-  <details id="ajustes">
-    <summary>Ajustes</summary>
-    <form id="config">
-      <label>Access Token de producción
-        <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label>Número de usuario (se completa solo)
-        <input id="usuario" inputmode="numeric"></label>
-      <button disabled>Guardar y sincronizar</button>
+  <main id="vista-ajustes" hidden>
+    <h2 class="titulo-grupo">Mercado Pago</h2>
+    <form id="config" class="grupo">
+      <label class="fila"><span>Token</span>
+        <input id="token" type="password" placeholder="Access Token de producción" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="fila"><span>Usuario</span>
+        <input id="usuario" inputmode="numeric" placeholder="Se completa solo"></label>
+      <div class="fila"><button class="boton" disabled>Guardar y sincronizar</button></div>
     </form>
-    <h3>Categorías</h3>
-    <ul id="cats"></ul>
-    <form id="nueva-cat">
-      <input id="nombre-cat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría">
-      <button disabled>Agregar</button>
+
+    <h2 class="titulo-grupo">Categorías</h2>
+    <ul id="cats" class="grupo"></ul>
+    <form id="nueva-cat" class="grupo">
+      <div class="fila">
+        <input id="nombre-cat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría">
+        <button disabled>Agregar</button>
+      </div>
     </form>
-    <p><button id="exportar" disabled>Exportar copia</button></p>
-    <p><label>Restaurar copia <input id="importar" type="file" accept="application/json,.json" disabled></label></p>
-    <p><button id="olvidar" disabled>Borrar token de este teléfono</button></p>
-  </details>
+
+    <h2 class="titulo-grupo">Datos</h2>
+    <div class="grupo">
+      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
+      <label class="fila"><span>Restaurar copia</span>
+        <input id="importar" type="file" accept="application/json,.json" disabled></label>
+      <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
+    </div>
+  </main>
+
+  <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
+  <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
+
+  <nav id="barra" aria-label="Secciones">
+    <button data-vista="resumen" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>
+      <span>Resumen</span>
+    </button>
+    <button data-vista="movs">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span>Movimientos</span>
+    </button>
+    <button data-vista="graf">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10M12 21V3M19 21v-7"/></svg>
+      <span>Gráficos</span>
+    </button>
+    <button data-vista="ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

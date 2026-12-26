@@ -161,3 +161,73 @@ export function porCategoria(gastos: Gasto[], desde: Date, hasta: Date): PorCate
   }
   return [...centavos].map(([categoria, c]) => ({ categoria, total: c / 100 })).sort((a, b) => b.total - a.total);
 }
+
+const ETIQUETAS_OPERACION: Record<string, string> = {
+  regular_payment: 'Pago',
+  recurring_payment: 'Suscripción',
+  money_transfer: 'Transferencia',
+  account_fund: 'Carga de saldo',
+  partition_transfer: 'Reserva',
+};
+
+export const etiquetaOperacion = (operacion: string) => ETIQUETAS_OPERACION[operacion] ?? 'Movimiento';
+
+export const tituloDe = (m: Movimiento) => m.descripcion.trim() || etiquetaOperacion(m.operacion);
+
+export const claveDescripcion = (descripcion: string) =>
+  descripcion.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+export const esGastoPendiente = (m: Movimiento, yo: string) =>
+  cuenta(m) && !m.categoria && tipoDe(m, yo) === 'gasto';
+
+export const pendientes = (movs: Movimiento[], yo: string) => movs.filter((m) => esGastoPendiente(m, yo));
+
+export function iguales(movs: Movimiento[], yo: string, m: Movimiento): Movimiento[] {
+  const clave = claveDescripcion(m.descripcion);
+  if (!clave) return [];
+  return pendientes(movs, yo).filter((o) => o.id !== m.id && claveDescripcion(o.descripcion) === clave);
+}
+
+export function siguientePendiente(movs: Movimiento[], yo: string, omitidos: ReadonlySet<string>): Movimiento | null {
+  const candidatos = pendientes(movs, yo).filter((m) => !omitidos.has(m.id));
+  const cantidad = new Map<string, number>();
+  for (const m of candidatos) {
+    const clave = claveDescripcion(m.descripcion);
+    if (clave) cantidad.set(clave, (cantidad.get(clave) ?? 0) + 1);
+  }
+  const peso = (m: Movimiento) => cantidad.get(claveDescripcion(m.descripcion)) ?? 1;
+  let mejor: Movimiento | null = null;
+  for (const m of candidatos) {
+    if (!mejor || peso(m) > peso(mejor) || (peso(m) === peso(mejor) && Date.parse(m.fecha) > Date.parse(mejor.fecha))) {
+      mejor = m;
+    }
+  }
+  return mejor;
+}
+
+export interface Dia { dia: Date; movimientos: Movimiento[] }
+
+export function agruparPorDia(movs: Movimiento[]): Dia[] {
+  const grupos = new Map<string, Dia>();
+  for (const m of movs) {
+    const f = new Date(m.fecha);
+    const clave = `${f.getFullYear()}-${f.getMonth()}-${f.getDate()}`;
+    const grupo = grupos.get(clave) ?? { dia: new Date(f.getFullYear(), f.getMonth(), f.getDate()), movimientos: [] };
+    grupo.movimientos.push(m);
+    grupos.set(clave, grupo);
+  }
+  return [...grupos.values()].sort((a, b) => b.dia.getTime() - a.dia.getTime());
+}
+
+export function gastoMesYMesPrevio(gastos: Gasto[], ahora: Date): { actual: number; previo: number } {
+  const inicio = inicioPeriodo('mes', ahora);
+  const inicioPrevio = sumarPeriodo('mes', inicio, -1);
+  const tramo = new Date(Math.min(
+    inicio.getTime(),
+    new Date(inicioPrevio.getFullYear(), inicioPrevio.getMonth(), ahora.getDate() + 1).getTime(),
+  ));
+  return {
+    actual: totalEntre(gastos, inicio, sumarPeriodo('mes', inicio, 1)),
+    previo: totalEntre(gastos, inicioPrevio, tramo),
+  };
+}

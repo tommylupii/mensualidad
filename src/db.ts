@@ -67,12 +67,25 @@ export function listar(db: Database): Movimiento[] {
   return filas.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
 }
 
-export function clasificar(db: Database, id: string, tipo: Tipo) {
+export function clasificar(db: Database, id: string, tipo: Tipo | null) {
   db.run('UPDATE movimientos SET tipoUsuario=? WHERE id=?', [tipo, id]);
 }
 
 export function categorizar(db: Database, id: string, categoria: string | null) {
   db.run('UPDATE movimientos SET categoria=? WHERE id=?', [categoria, id]);
+}
+
+export function categorizarVarios(db: Database, ids: string[], categoria: string | null) {
+  db.run('BEGIN');
+  try {
+    const st = db.prepare('UPDATE movimientos SET categoria=? WHERE id=?');
+    for (const id of ids) st.run([categoria, id]);
+    st.free();
+    db.run('COMMIT');
+  } catch (e) {
+    db.run('ROLLBACK');
+    throw e;
+  }
 }
 
 export function listarCategorias(db: Database): Categoria[] {

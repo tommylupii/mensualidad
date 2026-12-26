@@ -2,8 +2,8 @@ import initSqlJs from 'sql.js';
 import { describe, expect, it } from 'vitest';
 import * as bd from '../src/db';
 import {
-  barras, desdePago, gastosDe, inicioPeriodo, porCategoria, sumarPeriodo, tipoDe, totalEntre, totales,
-  usuarioDesdeToken,
+  agruparPorDia, barras, claveDescripcion, desdePago, etiquetaOperacion, gastosDe, iguales, inicioPeriodo,
+  gastoMesYMesPrevio, porCategoria, siguientePendiente, sumarPeriodo, tipoDe, tituloDe, totalEntre, totales, usuarioDesdeToken,
 } from '../src/logica';
 import { buscarMovimientos } from '../src/mp';
 
@@ -176,5 +176,93 @@ describe('sincronización', () => {
   it('muestra el error de Mercado Pago', async () => {
     const falso = (async () => new Response('{"message":"invalid token"}', { status: 401 })) as typeof fetch;
     await expect(buscarMovimientos('t', YO, new Date(0), new Date(), falso)).rejects.toThrow('401: invalid token');
+  });
+});
+
+describe('categorizar en lote', () => {
+  const mov = (id: number, extra: object = {}) => desdePago(pago(id, extra));
+  const dia = (n: number) => ({ date_created: local(2026, 12, n) });
+
+  it('la clave ignora mayúsculas, tildes y espacios', () => {
+    expect(claveDescripcion('  Supermercado   DÍA ')).toBe(claveDescripcion('supermercado dia'));
+    expect(claveDescripcion('   ')).toBe('');
+  });
+
+  it('muestra un título legible cuando no hay descripción', () => {
+    expect(tituloDe(mov(1, { description: '' , operation_type: 'money_transfer' }))).toBe('Transferencia');
+    expect(tituloDe(mov(2, { description: 'Kiosco' }))).toBe('Kiosco');
+    expect(etiquetaOperacion('algo_nuevo')).toBe('Movimiento');
+  });
+
+  it('los iguales son solo gastos pendientes con la misma descripción', () => {
+    const movs = [
+      mov(1, { description: 'Café Martínez' }),
+      mov(2, { description: 'cafe martinez' }),
+      mov(3, { description: 'Café Martínez', payer_id: 222, collector_id: 111 }),
+      mov(4, { description: 'Café Martínez', status: 'rejected' }),
+      mov(5, { description: 'Café Martínez' }),
+      mov(6, { description: 'Otro' }),
+    ];
+    movs[4].categoria = 'ocio';
+    expect(iguales(movs, YO, movs[0]).map((m) => m.id)).toEqual(['mp:2']);
+  });
+
+  it('sin descripción nunca se agrupa', () => {
+    const movs = [mov(1, { description: '' }), mov(2, { description: '' }), mov(3, { description: '  ' })];
+    expect(iguales(movs, YO, movs[0])).toEqual([]);
+  });
+
+  it('el siguiente es el de la descripción más repetida y respeta los omitidos', () => {
+    const movs = [
+      mov(1, { description: 'Raro', ...dia(20) }),
+      mov(2, { description: 'Día', ...dia(10) }),
+      mov(3, { description: 'día', ...dia(11) }),
+      mov(4, { description: 'Kiosco', ...dia(25) }),
+    ];
+    expect(siguientePendiente(movs, YO, new Set())?.id).toBe('mp:3');
+    expect(siguientePendiente(movs, YO, new Set(['mp:3', 'mp:2']))?.id).toBe('mp:4');
+    expect(siguientePendiente(movs, YO, new Set(movs.map((m) => m.id)))).toBeNull();
+  });
+
+  it('agrupa por día de más nuevo a más viejo', () => {
+    const grupos = agruparPorDia([mov(1, dia(3)), mov(2, dia(5)), mov(3, dia(3))]);
+    expect(grupos.map((g) => g.movimientos.length)).toEqual([1, 2]);
+    expect(grupos[0].dia).toEqual(new Date(2026, 11, 5));
+  });
+
+  it('aplicar en lote toca solo los ids pedidos y se puede deshacer', async () => {
+    const db = await nueva();
+    bd.guardar(db, [mov(1, { description: 'Día' }), mov(2, { description: 'Día' }),
+      mov(3, { description: 'Día', payer_id: 222, collector_id: 111 })]);
+    const pendientesDia = iguales(bd.listar(db), YO, bd.listar(db).find((m) => m.id === 'mp:1')!).map((m) => m.id);
+    expect(pendientesDia).toEqual(['mp:2']);
+    bd.categorizarVarios(db, ['mp:1', ...pendientesDia], 'supermercado');
+    const porId = (id: string) => bd.listar(db).find((m) => m.id === id)!;
+    expect([porId('mp:1').categoria, porId('mp:2').categoria, porId('mp:3').categoria]).toEqual(['supermercado', 'supermercado', null]);
+    bd.categorizarVarios(db, ['mp:1', 'mp:2'], null);
+    expect(bd.listar(db).every((m) => m.categoria === null)).toBe(true);
+    bd.clasificar(db, 'mp:1', 'traspaso');
+    bd.clasificar(db, 'mp:1', null);
+    expect(porId('mp:1').tipoUsuario).toBeNull();
+  });
+});
+
+describe('resumen del mes', () => {
+  const g = (y: number, m: number, d: number, monto: number) => ({ t: new Date(y, m - 1, d, 12).getTime(), centavos: monto * 100, categoria: null });
+  const gastos = [g(2026, 11, 3, 100), g(2026, 11, 20, 500), g(2026, 12, 2, 40), g(2026, 12, 20, 60)];
+
+  it('compara contra el mismo tramo del mes anterior', () => {
+    expect(gastoMesYMesPrevio(gastos, new Date(2026, 11, 10, 9))).toEqual({ actual: 100, previo: 100 });
+    expect(gastoMesYMesPrevio(gastos, new Date(2026, 11, 25, 9))).toEqual({ actual: 100, previo: 600 });
+  });
+
+  it('si el mes anterior es más corto, usa el mes anterior completo', () => {
+    const marzo = [g(2026, 2, 27, 80), g(2026, 3, 31, 5)];
+    expect(gastoMesYMesPrevio(marzo, new Date(2026, 2, 31, 9))).toEqual({ actual: 5, previo: 80 });
+  });
+
+  it('cruza el año', () => {
+    const enero = [g(2025, 12, 10, 70), g(2026, 1, 5, 20)];
+    expect(gastoMesYMesPrevio(enero, new Date(2026, 0, 15, 9))).toEqual({ actual: 20, previo: 70 });
   });
 });

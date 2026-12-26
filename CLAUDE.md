@@ -7,7 +7,8 @@ PWA personal para llevar el registro de gastos e ingresos desde Mercado Pago. Lo
 - **Despejar las dudas antes de empezar.** Si algo del pedido no está claro, o hay más de una forma razonable de hacerlo, preguntarle al usuario antes de escribir código. No suponer. Solo se decide a criterio propio cuando el usuario lo dice explícitamente ("hacé lo que te parezca").
 - **Una rama por cada cosa nueva.** Salir siempre de `main` actualizado, con nombre `feat/...`, `fix/...` o `chore/...`. Nunca trabajar directo sobre `main`.
 - **Commits atómicos.** Cada commit hace una sola cosa, deja el proyecto compilando y con los tests en verde, y tiene un mensaje corto en español, en imperativo ("Agrega categorías"). No mezclar refactors, funciones y configuración en un mismo commit.
-- **Tests.** Cada función nueva y cada arreglo llevan su test. Antes de unir una rama a `main` tienen que pasar `npm test` y `npm run build`.
+- **Tests.** Cada función nueva y cada arreglo llevan su test: unitarios en `tests/` y, si cambia algo que se ve o se toca, una prueba en el navegador en `e2e/`.
+- **Verificación automática.** Los hooks de `.githooks/` corren solos: al commitear (tipos y tests), al unir (lo mismo, y en `main` también que `docs/` esté al día) y al subir (más las pruebas del navegador; al subir `main` también `docs/`). GitHub vuelve a correr todo en cada subida (`.github/workflows/pruebas.yml`). Nunca saltearlos con `--no-verify`: si fallan, se arregla la causa.
 - **Cambios en la base de datos.** El teléfono ya tiene datos guardados: toda modificación del esquema va como migración (`PRAGMA user_version`) con un test que parta de una base vieja. Las copias exportadas de versiones anteriores tienen que poder restaurarse.
 - **Publicar.** La app compilada se genera en `docs/` con `npm run build` y se sube en su propio commit (`build: ...`), al final de la rama. Antes de hacer commit, push o unir a `main`, mostrar qué cambia y esperar el visto bueno del usuario.
 - **Seguimiento.** Las tareas están en el tablero de Trello "Mensualidad". Al empezar una tarjeta pasa a "En curso" y recién pasa a "Hecho" cuando el usuario confirma que funciona en su teléfono.
@@ -28,8 +29,12 @@ PWA personal para llevar el registro de gastos e ingresos desde Mercado Pago. Lo
 
 ## Comandos
 
-- `npm test`: tests
+- `npm test`: tests unitarios
+- `npm run test:e2e`: pruebas de la app completa en el navegador (necesita Chrome)
+- `npm run verificar`: tipos y tests unitarios
+- `npm run verificar:docs`: comprueba que `docs/` coincida con el código
 - `npm run build`: compila en `docs/`
 - `npm run dev`: servidor de desarrollo
 - `npm run telefono`: servidor de desarrollo visible desde el teléfono, en la misma red Wi-Fi, para ver los cambios sin publicar
+- `npm install` activa los hooks en un clon nuevo (`core.hooksPath`)
 - `node probar_sync.mjs`: prueba la sincronización con el token real, sin guardar nada

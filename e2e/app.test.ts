@@ -1,0 +1,217 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import { build, preview, type PreviewServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const CHROME = process.env.CHROME_PATH ??
+  ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+
+if (!CHROME && process.env.CI) throw new Error('No se encontró Chrome para las pruebas en el navegador.');
+
+const dia = (n: number) => {
+  const d = new Date(Date.now() - n * 86_400_000);
+  d.setHours(12, 0, 0, 0);
+  return d.toISOString();
+};
+const pago = (id: number, n: number, extra: object = {}) => ({
+  id, date_created: dia(n), transaction_amount: 1000 + id * 137, currency_id: 'ARS', status: 'approved',
+  operation_type: 'regular_payment', payer_id: 111, collector_id: 222, description: 'Pago', ...extra,
+});
+const PAGOS = [
+  ...[1, 2, 3, 4, 5].map((i) => pago(i, i % 3, { description: i % 2 ? 'Supermercado Día' : 'Café Martínez' })),
+  pago(6, 1, { description: 'Kiosco <b>24hs</b>' }),
+  pago(7, 2, { description: 'Netflix', operation_type: 'recurring_payment' }),
+  pago(8, 4, { description: '', operation_type: 'money_transfer' }),
+  pago(9, 5, { description: 'Sueldo', payer_id: 222, collector_id: 111, operation_type: 'money_transfer', transaction_amount: 450000 }),
+  pago(10, 8, { description: 'Supermercado Día' }),
+  pago(11, 9, { description: 'Supermercado Día' }),
+  pago(12, 40, { description: 'Compra vieja' }),
+  pago(13, 3, { description: '', operation_type: 'account_fund', collector_id: 111, payer_id: 111 }),
+];
+const GASTOS_PENDIENTES = 11;
+
+const suite = CHROME ? describe : describe.skip;
+
+suite('app en el navegador', () => {
+  let carpeta = '';
+  let servidor: PreviewServer;
+  let url = '';
+  let navegador: Browser;
+
+  beforeAll(async () => {
+    carpeta = mkdtempSync(join(tmpdir(), 'mensualidad-e2e-'));
+    await build({ logLevel: 'silent', build: { outDir: join(carpeta, 'sitio'), emptyOutDir: true } });
+    servidor = await preview({ logLevel: 'silent', preview: { port: 0 }, build: { outDir: join(carpeta, 'sitio') } });
+    url = servidor.resolvedUrls!.local[0];
+    navegador = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  });
+
+  afterAll(async () => {
+    await navegador?.close();
+    await new Promise<void>((ok) => (servidor ? servidor.httpServer.close(() => ok()) : ok()));
+    rmSync(carpeta, { recursive: true, force: true });
+  });
+
+  async function abrir() {
+    const contexto = await navegador.createBrowserContext();
+    const p = await contexto.newPage();
+    await p.setViewport({ width: 390, height: 844 });
+    const problemas: string[] = [];
+    p.on('pageerror', (e) => problemas.push(String(e)));
+    p.on('console', (m) => {
+      if (m.type() === 'error' && !m.text().includes('Failed to load resource')) problemas.push(m.text());
+    });
+    await p.setRequestInterception(true);
+    p.on('request', (r) => {
+      if (!r.url().startsWith('https://api.mercadopago.com')) return void r.continue();
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' };
+      if (r.method() === 'OPTIONS') return void r.respond({ status: 200, headers: cors });
+      void r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ paging: { total: PAGOS.length }, results: PAGOS }) });
+    });
+    return { p, problemas, cerrar: () => contexto.close() };
+  }
+
+  const estado = (p: Page, texto: string) =>
+    p.waitForFunction((t) => document.querySelector('#estado')!.textContent!.includes(t), { timeout: 10_000 }, texto);
+  const ir = (p: Page, vista: string) => p.evaluate((v) => (document.querySelector(`[data-vista="${v}"]`) as HTMLElement).click(), vista);
+  const texto = (p: Page, selector: string) => p.$eval(selector, (e) => e.textContent ?? '');
+  const tocar = (p: Page, contenedor: string, rotulo: string) =>
+    p.$$eval(`${contenedor} button`, (bs, t) => (bs.find((b) => b.textContent!.trim().startsWith(t)) as HTMLElement).click(), rotulo);
+
+  async function conectar(p: Page) {
+    await p.goto(url);
+    await estado(p, 'Cargá tu token');
+    await p.type('#token', 'APP_USR-1-2-abc-111');
+    await p.click('#config button.boton');
+    await estado(p, 'Sincronizado');
+  }
+
+  it('sincroniza, muestra el resumen y no genera errores de seguridad', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      expect(await texto(p, '#resumen-pendientes-texto')).toBe(`Tenés ${GASTOS_PENDIENTES} gastos sin categoría`);
+      expect(await texto(p, '#resumen-ingresos')).toContain('450.000');
+      expect(await p.$('#lista img, #resumen-ultimos img')).toBeNull();
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('categoriza uno y todos los iguales, y lo deshace', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      const pantalla = () => texto(p, '#categorizar');
+      expect(await pantalla()).toContain('Supermercado Día');
+      expect(await pantalla()).toContain('Aplicar también a 4 gastos iguales');
+      await tocar(p, '#categorizar', 'Supermercado');
+      expect(await pantalla()).toContain(`${GASTOS_PENDIENTES - 5} gastos sin categoría`);
+      await tocar(p, '#categorizar', 'Deshacer');
+      expect(await pantalla()).toContain(`${GASTOS_PENDIENTES} gastos sin categoría`);
+      await p.$eval('#categorizar input[type="checkbox"]', (c) => (c as HTMLInputElement).click());
+      await tocar(p, '#categorizar', 'Supermercado');
+      expect(await pantalla()).toContain(`${GASTOS_PENDIENTES - 1} gastos sin categoría`);
+    } finally { await cerrar(); }
+  });
+
+  it('la hoja de detalle cambia categoría y tipo, y los cambios sobreviven a recargar', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Netflix')) as HTMLElement).click());
+      await tocar(p, '#hoja', 'Suscripciones');
+      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      expect(await p.$$eval('#lista .mov', (bs) => bs.find((b) => b.textContent!.includes('Netflix'))!.textContent)).toContain('Suscripciones');
+
+      await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Sueldo')) as HTMLElement).click());
+      await tocar(p, '#hoja .segmentos', 'Traspaso');
+      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+
+      await p.reload();
+      await estado(p, 'Sincronizado');
+      await ir(p, 'movs');
+      const filas = await p.$$eval('#lista .mov', (bs) => bs.map((b) => b.textContent!));
+      expect(filas.find((f) => f.includes('Netflix'))).toContain('Suscripciones');
+      expect(filas.find((f) => f.includes('Sueldo'))).toContain('Traspaso');
+    } finally { await cerrar(); }
+  });
+
+  it('administra categorías: agrega, rechaza repetidas, renombra, ordena y borra', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      const nombres = () => p.$$eval('#cats .fila > span:first-child', (e) => e.map((x) => x.textContent!));
+      const antes = await nombres();
+      expect(antes).toEqual([...antes].sort((a, b) => a.localeCompare(b, 'es')));
+
+      await p.click('#nueva-categoria');
+      await p.type('#hoja-categoria input', 'ocio');
+      await p.$eval('#hoja-categoria .boton:not(.secundario)', (b) => (b as HTMLElement).click());
+      expect(await texto(p, '#hoja-categoria .error')).toContain('Ya existe');
+
+      await p.$eval('#hoja-categoria input', (i) => { (i as HTMLInputElement).value = ''; });
+      await p.type('#hoja-categoria input', 'Mascotas');
+      await p.keyboard.press('Enter');
+      expect(await nombres()).toContain('Mascotas');
+
+      await tocar(p, '#cats', 'Mascotas');
+      await p.$eval('#hoja-categoria input', (i) => { (i as HTMLInputElement).value = 'Animales'; });
+      await p.keyboard.press('Enter');
+      const despues = await nombres();
+      expect(despues).toContain('Animales');
+      expect(despues).not.toContain('Mascotas');
+      expect(despues).toEqual([...despues].sort((a, b) => a.localeCompare(b, 'es')));
+
+      await tocar(p, '#cats', 'Animales');
+      await p.$eval('#hoja-categoria button.peligro', (b) => (b as HTMLElement).click());
+      expect(await nombres()).toContain('Animales');
+      await p.$eval('#hoja-categoria button.peligro', (b) => (b as HTMLElement).click());
+      expect(await nombres()).not.toContain('Animales');
+    } finally { await cerrar(); }
+  });
+
+  it('los gráficos coinciden con los movimientos y cambian de período', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      expect((await texto(p, '#total-graf')).length).toBeGreaterThan(0);
+      expect(await p.$$eval('#grafico-tiempo path.barra', (b) => b.length)).toBeGreaterThan(0);
+      await p.click('#periodos [data-periodo="anio"]');
+      expect(await p.$$eval('#grafico-tiempo text', (t) => t.length)).toBeGreaterThan(10);
+      await p.click('#periodos [data-periodo="semana"]');
+      expect(await p.$eval('#siguiente', (b) => (b as HTMLButtonElement).disabled)).toBe(true);
+      await p.click('#anterior');
+      expect(await p.$eval('#siguiente', (b) => (b as HTMLButtonElement).disabled)).toBe(false);
+    } finally { await cerrar(); }
+  });
+
+  it('restaura una copia vieja y convierte "neutro" en traspaso', async () => {
+    const { p, cerrar } = await abrir();
+    const archivo = join(carpeta, 'copia-vieja.json');
+    writeFileSync(archivo, JSON.stringify({ app: 'mensualidad', version: 1, movimientos: [{
+      id: 'mp:77', fuente: 'mercadopago', fecha: dia(0), monto: 321, devuelto: 0, moneda: 'ARS', estado: 'approved',
+      operacion: 'regular_payment', medio: 'account_money', pagador: '111', cobrador: '222', descripcion: 'Dato viejo',
+      tipoUsuario: 'neutro' }] }));
+    try {
+      await p.goto(url);
+      await estado(p, 'Cargá tu token');
+      await ir(p, 'ajustes');
+      const campo = await p.$('#importar');
+      await campo!.uploadFile(archivo);
+      await estado(p, 'Copia restaurada: 1 movimientos');
+      await ir(p, 'movs');
+      const filas = await p.$$eval('#lista .mov', (bs) => bs.map((b) => b.textContent!));
+      expect(filas).toHaveLength(1);
+      expect(filas[0]).toContain('Dato viejo');
+      expect(filas[0]).toContain('Traspaso');
+    } finally { await cerrar(); }
+  });
+});

@@ -89,11 +89,11 @@ export function categorizarVarios(db: Database, ids: string[], categoria: string
 }
 
 export function listarCategorias(db: Database): Categoria[] {
-  const st = db.prepare('SELECT id, nombre FROM categorias ORDER BY orden, nombre');
+  const st = db.prepare('SELECT id, nombre FROM categorias');
   const filas: Categoria[] = [];
   while (st.step()) filas.push(st.getAsObject() as unknown as Categoria);
   st.free();
-  return filas;
+  return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
 }
 
 function nombreLibre(db: Database, nombre: string, excepto = ''): string {

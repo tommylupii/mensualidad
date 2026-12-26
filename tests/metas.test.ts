@@ -168,6 +168,8 @@ describe('plataAuto', () => {
     expect(plataAuto(99.5, 'ARS')).toContain('99,50');
     expect(plataAuto(16667, 'ARS')).not.toContain(',');
     expect(plataAuto(100, 'ARS')).not.toContain(',');
+    expect(plataAuto(0, 'ARS')).not.toContain(',');
+    expect(plataAuto(7, 'ARS')).not.toContain(',');
     expect(plataAuto(-250.4, 'ARS')).not.toContain(',');
   });
 });

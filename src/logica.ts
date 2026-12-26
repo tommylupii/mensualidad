@@ -218,3 +218,16 @@ export function agruparPorDia(movs: Movimiento[]): Dia[] {
   }
   return [...grupos.values()].sort((a, b) => b.dia.getTime() - a.dia.getTime());
 }
+
+export function gastoMesYMesPrevio(gastos: Gasto[], ahora: Date): { actual: number; previo: number } {
+  const inicio = inicioPeriodo('mes', ahora);
+  const inicioPrevio = sumarPeriodo('mes', inicio, -1);
+  const tramo = new Date(Math.min(
+    inicio.getTime(),
+    new Date(inicioPrevio.getFullYear(), inicioPrevio.getMonth(), ahora.getDate() + 1).getTime(),
+  ));
+  return {
+    actual: totalEntre(gastos, inicio, sumarPeriodo('mes', inicio, 1)),
+    previo: totalEntre(gastos, inicioPrevio, tramo),
+  };
+}

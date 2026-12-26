@@ -147,3 +147,13 @@ dialog button.boton + button.boton { margin-top: 8px; }
 .tabla-detalle { padding: 0 16px 8px; }
 .tabla-detalle summary { min-height: 44px; display: flex; align-items: center; color: var(--acento); }
 .tarjeta { background: var(--tarjeta); border-radius: 12px; margin: 0 0 8px; overflow: hidden; }
+
+.tarjeta-hero { padding: 16px; text-align: center; }
+.tarjeta-hero p { margin: 0; }
+.tarjeta-hero .total { font-size: 40px; }
+.tarjeta-hero .dos { display: flex; margin: 14px 0 8px; }
+.tarjeta-hero .dos > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.tarjeta-hero .ingreso { color: var(--ingreso); }
+.aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; margin-top: 12px; }
+.aviso .boton { width: auto; flex: none; }
+#resumen-sin-gastos { margin: 0; padding: 1rem 0; }

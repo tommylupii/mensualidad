@@ -10,10 +10,12 @@ import { sincronizar } from './sincronizar';
 import { dibujarCategorias } from './vistas/ajustes';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
-import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
+import { dibujarMovimientos, iniciarMovimientos, mostrarPendientes } from './vistas/movimientos';
+import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
 function dibujarTodo() {
   const y = window.scrollY;
+  dibujarResumen();
   dibujarMovimientos();
   dibujarGraficos();
   dibujarCategorias();
@@ -21,7 +23,7 @@ function dibujarTodo() {
   window.scrollTo(0, y);
 }
 
-const TITULOS: Record<string, string> = { movs: 'Movimientos', graf: 'Gráficos', ajustes: 'Ajustes' };
+const TITULOS: Record<string, string> = { resumen: 'Resumen', movs: 'Movimientos', graf: 'Gráficos', ajustes: 'Ajustes' };
 
 function mostrar(vista: string) {
   for (const id of Object.keys(TITULOS)) $(`vista-${id}`).hidden = id !== vista;
@@ -43,6 +45,10 @@ async function iniciar() {
   app.refrescar();
 
   iniciarMovimientos();
+  iniciarResumen(
+    () => { mostrarPendientes(); app.refrescar(); mostrar('movs'); },
+    () => mostrar('movs'),
+  );
   iniciarDetalle();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;

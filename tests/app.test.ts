@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as bd from '../src/db';
 import {
   agruparPorDia, barras, claveDescripcion, desdePago, etiquetaOperacion, gastosDe, iguales, inicioPeriodo,
-  porCategoria, siguientePendiente, sumarPeriodo, tipoDe, tituloDe, totalEntre, totales, usuarioDesdeToken,
+  gastoMesYMesPrevio, porCategoria, siguientePendiente, sumarPeriodo, tipoDe, tituloDe, totalEntre, totales, usuarioDesdeToken,
 } from '../src/logica';
 import { buscarMovimientos } from '../src/mp';
 
@@ -244,5 +244,25 @@ describe('categorizar en lote', () => {
     bd.clasificar(db, 'mp:1', 'traspaso');
     bd.clasificar(db, 'mp:1', null);
     expect(porId('mp:1').tipoUsuario).toBeNull();
+  });
+});
+
+describe('resumen del mes', () => {
+  const g = (y: number, m: number, d: number, monto: number) => ({ t: new Date(y, m - 1, d, 12).getTime(), centavos: monto * 100, categoria: null });
+  const gastos = [g(2026, 11, 3, 100), g(2026, 11, 20, 500), g(2026, 12, 2, 40), g(2026, 12, 20, 60)];
+
+  it('compara contra el mismo tramo del mes anterior', () => {
+    expect(gastoMesYMesPrevio(gastos, new Date(2026, 11, 10, 9))).toEqual({ actual: 100, previo: 100 });
+    expect(gastoMesYMesPrevio(gastos, new Date(2026, 11, 25, 9))).toEqual({ actual: 100, previo: 600 });
+  });
+
+  it('si el mes anterior es más corto, usa el mes anterior completo', () => {
+    const marzo = [g(2026, 2, 27, 80), g(2026, 3, 31, 5)];
+    expect(gastoMesYMesPrevio(marzo, new Date(2026, 2, 31, 9))).toEqual({ actual: 5, previo: 80 });
+  });
+
+  it('cruza el año', () => {
+    const enero = [g(2025, 12, 10, 70), g(2026, 1, 5, 20)];
+    expect(gastoMesYMesPrevio(enero, new Date(2026, 0, 15, 9))).toEqual({ actual: 20, previo: 70 });
   });
 });

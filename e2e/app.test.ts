@@ -29,8 +29,10 @@ const PAGOS = [
   pago(11, 9, { description: 'Supermercado Día' }),
   pago(12, 40, { description: 'Compra vieja' }),
   pago(13, 3, { description: '', operation_type: 'account_fund', collector_id: 111, payer_id: 111 }),
+  pago(14, 0, { description: 'Gimnasio' }),
 ];
-const GASTOS_PENDIENTES = 11;
+const GASTOS_PENDIENTES = 12;
+const GIMNASIO = 1000 + 14 * 137;
 
 const suite = CHROME ? describe : describe.skip;
 
@@ -212,6 +214,79 @@ suite('app en el navegador', () => {
       expect(filas).toHaveLength(1);
       expect(filas[0]).toContain('Dato viejo');
       expect(filas[0]).toContain('Traspaso');
+    } finally { await cerrar(); }
+  });
+
+  it('presupuesto: fija topes, avisa al acercarse y al pasarse, y se restaura desde una copia', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    const fijarTope = async (texto: string) => {
+      await tocar(p, '#cats', 'Ocio');
+      await p.$eval('#hoja-categoria label input', (i, t) => { (i as HTMLInputElement).value = t; }, texto);
+      await p.keyboard.press('Enter');
+    };
+    const fila = () => p.$eval('#resumen-presupuesto li', (li) => ({ clase: li.className, texto: li.textContent ?? '' }));
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      expect(await p.$eval('#resumen-presupuesto', (e) => (e as HTMLElement).hidden)).toBe(true);
+
+      await ir(p, 'movs');
+      await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
+      await tocar(p, '#hoja', 'Ocio');
+      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+
+      await ir(p, 'ajustes');
+      await tocar(p, '#cats', 'Ocio');
+      await p.$eval('#hoja-categoria label input', (i) => { (i as HTMLInputElement).value = 'mucho'; });
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-categoria .error')).toContain('monto mayor que cero');
+      await p.$eval('#hoja-categoria label input', (i) => { (i as HTMLInputElement).value = '0'; });
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-categoria .error')).toContain('monto mayor que cero');
+      await p.$eval('#hoja-categoria button.secundario', (b) => (b as HTMLElement).click());
+
+      await fijarTope('2.000');
+      expect(await p.$$eval('#cats small', (s) => s.map((x) => x.textContent))).toEqual([expect.stringContaining('2.000')]);
+      await ir(p, 'resumen');
+      expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-pasado'), texto: expect.stringContaining('Te pasaste') });
+      expect((await fila()).texto).toContain(String(GIMNASIO - 2000));
+      expect(await texto(p, '#resumen-presupuesto')).toContain('Sin categoría');
+
+      await ir(p, 'ajustes');
+      await fijarTope('3500');
+      await ir(p, 'resumen');
+      expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-cerca'), texto: expect.stringContaining('Casi en el tope') });
+
+      await ir(p, 'ajustes');
+      await fijarTope('10000');
+      await ir(p, 'resumen');
+      expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok'), texto: expect.stringContaining('Quedan') });
+
+      await p.reload();
+      await estado(p, 'Sincronizado');
+      await ir(p, 'resumen');
+      expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok') });
+
+      await ir(p, 'ajustes');
+      await fijarTope('');
+      await ir(p, 'resumen');
+      expect(await p.$eval('#resumen-presupuesto', (e) => (e as HTMLElement).hidden)).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('restaura los topes de una copia nueva', async () => {
+    const { p, cerrar } = await abrir();
+    const archivo = join(carpeta, 'copia-con-topes.json');
+    writeFileSync(archivo, JSON.stringify({ app: 'mensualidad', version: 3, categorias: [{ id: 'ocio', nombre: 'Ocio' }],
+      topes: [{ categoria: 'ocio', centavos: 123400 }], movimientos: [] }));
+    try {
+      await p.goto(url);
+      await estado(p, 'Cargá tu token');
+      await ir(p, 'ajustes');
+      await (await p.$('#importar'))!.uploadFile(archivo);
+      await estado(p, 'Copia restaurada');
+      expect(await p.$$eval('#cats small', (s) => s.map((x) => x.textContent))).toEqual([expect.stringContaining('1.234')]);
     } finally { await cerrar(); }
   });
 });

@@ -1,6 +1,7 @@
 import { app, error, guardando, persistir } from '../contexto';
 import * as bd from '../db';
-import { $, crear } from '../dom';
+import { $, crear, plataCorta } from '../dom';
+import { montoACentavos } from '../logica';
 
 export function iniciarAjustes() {
   $('nueva-categoria').onclick = () => abrirEditor(null);
@@ -11,13 +12,21 @@ export function iniciarAjustes() {
 export function dibujarCategorias() {
   const usos = new Map<string, number>();
   for (const m of bd.listar(app.db)) if (m.categoria) usos.set(m.categoria, (usos.get(m.categoria) ?? 0) + 1);
+  const topes = bd.listarTopes(app.db);
   $('cats').replaceChildren(...bd.listarCategorias(app.db).map((c) => {
     const boton = crear('button');
     boton.className = 'fila fila-boton';
     const cantidad = usos.get(c.id) ?? 0;
     const derecha = crear('span', `${cantidad} ${cantidad === 1 ? 'gasto' : 'gastos'}  ›`);
     derecha.className = 'suave';
-    boton.append(crear('span', c.nombre), derecha);
+    const izquierda = crear('span', c.nombre);
+    const tope = topes.get(c.id);
+    if (tope !== undefined) {
+      const detalle = crear('small', `Tope mensual ${plataCorta(tope / 100, 'ARS')}`);
+      detalle.className = 'suave';
+      izquierda.append(detalle);
+    }
+    boton.append(izquierda, derecha);
     boton.onclick = () => abrirEditor(c);
     const li = crear('li');
     li.append(boton);
@@ -35,6 +44,15 @@ function abrirEditor(categoria: bd.Categoria | null) {
   campo.value = categoria?.nombre ?? '';
   campo.setAttribute('aria-label', 'Nombre de la categoría');
   campo.autocapitalize = 'sentences';
+  const topeActual = categoria ? bd.listarTopes(app.db).get(categoria.id) : undefined;
+  const etiquetaTope = crear('label', 'Tope mensual en pesos (opcional)');
+  etiquetaTope.className = 'etiqueta-campo';
+  const campoTope = document.createElement('input');
+  campoTope.type = 'text';
+  campoTope.inputMode = 'decimal';
+  campoTope.placeholder = 'Sin tope';
+  campoTope.value = topeActual === undefined ? '' : String(topeActual / 100).replace('.', ',');
+  etiquetaTope.append(campoTope);
   const mensaje = crear('p');
   mensaje.className = 'error';
   mensaje.setAttribute('role', 'alert');
@@ -46,7 +64,7 @@ function abrirEditor(categoria: bd.Categoria | null) {
   cancelar.className = 'boton secundario';
   cancelar.onclick = () => hoja.close();
 
-  form.append(campo, mensaje, guardar, cancelar);
+  form.append(campo, etiquetaTope, mensaje, guardar, cancelar);
 
   if (categoria) {
     const cantidad = bd.listar(app.db).filter((m) => m.categoria === categoria.id).length;
@@ -71,9 +89,16 @@ function abrirEditor(categoria: bd.Categoria | null) {
 
   form.onsubmit = (ev) => {
     ev.preventDefault();
+    const textoTope = campoTope.value.trim();
+    const tope = textoTope ? montoACentavos(textoTope) : null;
+    if (textoTope && tope === null) {
+      mensaje.textContent = 'El tope tiene que ser un monto mayor que cero, por ejemplo 50000.';
+      return;
+    }
     try {
-      if (categoria) bd.renombrarCategoria(app.db, categoria.id, campo.value);
-      else bd.crearCategoria(app.db, campo.value);
+      const id = categoria ? categoria.id : bd.crearCategoria(app.db, campo.value).id;
+      if (categoria) bd.renombrarCategoria(app.db, id, campo.value);
+      bd.fijarTope(app.db, id, tope);
     } catch (e) {
       mensaje.textContent = e instanceof Error ? e.message : String(e);
       return;

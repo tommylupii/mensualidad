@@ -422,7 +422,7 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
-  it('metas: con inflación el objetivo se ajusta y la edición permite borrar con doble toque', async () => {
+  it('metas: con inflación el objetivo se ajusta, se puede editar y borrar desde la tarjeta con doble toque', async () => {
     const { p, cerrar } = await abrir();
     try {
       await conectar(p);
@@ -436,12 +436,21 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#metas')).toContain('Ajustada por una inflación de 2,5% mensual');
       expect(await texto(p, '#metas')).toContain('por semana');
 
-      await p.$eval('#metas .meta-cabecera', (b) => (b as HTMLElement).click());
-      await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
-      expect(await visible(p, '#hoja-meta')).toBe(true);
-      expect(await texto(p, '#hoja-meta button.peligro')).toContain('Tocá de nuevo');
-      await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
+      await tocar(p, '#metas', 'Editar');
+      expect(await texto(p, '#hoja-meta h2')).toBe('Editar meta');
+      expect(await p.$eval('#hoja-meta label:nth-of-type(1) input', (i) => (i as HTMLInputElement).value)).toBe('Notebook');
+      await p.$eval('#hoja-meta label:nth-of-type(1) input', (i) => { (i as HTMLInputElement).value = 'Notebook nueva'; });
+      await p.$eval('#hoja-meta label:nth-of-type(2) input', (i) => { (i as HTMLInputElement).value = '900000'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#metas')).toContain('Notebook nueva');
+      expect(await texto(p, '#metas')).not.toContain('860');
+
+      await tocar(p, '#metas', 'Borrar');
+      expect(await texto(p, '#metas')).toContain('Tocá de nuevo para borrar');
+      expect(await texto(p, '#metas')).toContain('Notebook nueva');
+      await tocar(p, '#metas', 'Tocá de nuevo');
       expect(await visible(p, '#metas-vacio')).toBe(true);
+      expect(await texto(p, '#estado')).toContain('Meta Notebook nueva borrada');
     } finally { await cerrar(); }
   });
 
@@ -473,6 +482,13 @@ suite('app en el navegador', () => {
       expect(await tarjeta()).not.toContain('Vencida');
       expect(await tarjeta()).toContain('Atrasada');
       expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(1);
+
+      await p.$eval('#metas .meta-cabecera', (b) => (b as HTMLElement).click());
+      await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
+      expect(await visible(p, '#hoja-meta')).toBe(true);
+      expect(await texto(p, '#hoja-meta button.peligro')).toContain('Tocá de nuevo');
+      await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
+      expect(await visible(p, '#metas-vacio')).toBe(true);
     } finally { await cerrar(); }
   });
 

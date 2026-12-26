@@ -98,10 +98,30 @@ function tarjeta(m: Meta, a: ReturnType<typeof avanceMeta>, hoy: Date) {
     nota.className = 'suave';
     partes.push(nota);
   }
+  const acciones = crear('div');
+  acciones.className = 'meta-acciones';
   const historial = crear('button', 'Ver aportes');
-  historial.className = 'enlace';
   historial.onclick = () => abrirAportes(m.id);
-  partes.push(historial);
+  const editar = crear('button', 'Editar');
+  editar.onclick = () => abrirEditor(m);
+  const borrar = crear('button', 'Borrar');
+  borrar.className = 'peligro';
+  let seguro = false;
+  borrar.onclick = () => {
+    if (!seguro) {
+      seguro = true;
+      const aportes = dm.listarAportes(app.db).filter((x) => x.meta === m.id).length;
+      borrar.textContent = aportes ? `Tocá de nuevo para borrar (se pierden ${aportes} ${aportes === 1 ? 'aporte' : 'aportes'})` : 'Tocá de nuevo para borrar';
+      setTimeout(() => { seguro = false; borrar.textContent = 'Borrar'; }, 4000);
+      return;
+    }
+    dm.borrarMeta(app.db, m.id);
+    guardado();
+    avisar(`Meta ${m.nombre} borrada.`);
+  };
+  for (const b of [historial, editar, borrar]) b.classList.add('enlace');
+  acciones.append(historial, editar, borrar);
+  partes.push(acciones);
   li.append(...partes);
   return li;
 }

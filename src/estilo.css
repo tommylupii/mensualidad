@@ -236,3 +236,5 @@ dialog.hoja-formulario ul.grupo .fila span:first-child { flex: 1; }
 dialog.hoja-formulario ul button.peligro { width: auto; margin-top: 0; }
 .meta-pie { flex-direction: column; align-items: stretch; gap: 10px; }
 .meta-pie .boton { width: 100%; }
+.meta-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 2px; }
+.meta-acciones .enlace { display: inline-block; margin: 0; }

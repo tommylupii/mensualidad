@@ -1,7 +1,10 @@
 import initSqlJs from 'sql.js';
 import { describe, expect, it } from 'vitest';
 import * as bd from '../src/db';
-import { desdePago, tipoDe, totales, usuarioDesdeToken } from '../src/logica';
+import {
+  barras, desdePago, gastosDe, inicioPeriodo, porCategoria, sumarPeriodo, tipoDe, totalEntre, totales,
+  usuarioDesdeToken,
+} from '../src/logica';
 import { buscarMovimientos } from '../src/mp';
 
 const YO = '111';
@@ -10,20 +13,21 @@ const pago = (id: number, extra: object = {}) => ({
   status: 'approved', operation_type: 'regular_payment', payment_type_id: 'account_money',
   payer_id: 111, collector_id: 222, description: 'x', ...extra,
 });
+const local = (a: number, m: number, d: number, h = 12) => new Date(a, m - 1, d, h).toISOString();
 
 async function nueva() {
   const db = new (await initSqlJs()).Database();
-  bd.crearTablas(db);
+  bd.preparar(db);
   return db;
 }
 
 describe('clasificación', () => {
-  it('reconoce gasto, ingreso y movimientos propios', () => {
+  it('reconoce gasto, ingreso y traspaso', () => {
     const t = (e: object) => tipoDe(desdePago(pago(1, e)), YO);
     expect(t({})).toBe('gasto');
     expect(t({ operation_type: 'money_transfer', payer_id: 222, collector_id: 111 })).toBe('ingreso');
-    expect(t({ operation_type: 'account_fund', collector_id: 111 })).toBe('neutro');
-    expect(t({ operation_type: 'partition_transfer' })).toBe('neutro');
+    expect(t({ operation_type: 'account_fund', collector_id: 111 })).toBe('traspaso');
+    expect(t({ operation_type: 'partition_transfer' })).toBe('traspaso');
   });
 
   it('suma solo aprobados, resta devoluciones y no acumula error', () => {
@@ -42,26 +46,117 @@ describe('clasificación', () => {
   });
 });
 
-describe('base de datos', () => {
-  it('volver a sincronizar actualiza sin duplicar ni perder la clasificación', async () => {
-    const db = await nueva();
-    bd.guardar(db, [desdePago(pago(1))]);
-    bd.clasificar(db, 'mp:1', 'neutro');
-    bd.guardar(db, [desdePago(pago(1, { status: 'refunded' }))]);
-    expect(bd.listar(db)).toHaveLength(1);
-    expect(bd.listar(db)[0]).toMatchObject({ estado: 'refunded', tipoUsuario: 'neutro' });
+describe('períodos y gráficos', () => {
+  it('la semana empieza el lunes, también al cruzar de año', () => {
+    expect(inicioPeriodo('semana', new Date(2026, 0, 1, 15))).toEqual(new Date(2025, 11, 29));
+    expect(inicioPeriodo('semana', new Date(2025, 11, 28, 23))).toEqual(new Date(2025, 11, 22));
+    expect(sumarPeriodo('semana', new Date(2025, 11, 29), 1)).toEqual(new Date(2026, 0, 5));
+    expect(sumarPeriodo('mes', new Date(2026, 0, 1), -1)).toEqual(new Date(2025, 11, 1));
   });
 
-  it('exporta sin el token y restaura', async () => {
+  const movs = [
+    desdePago(pago(1, { date_created: local(2025, 12, 29), transaction_amount: 100 })),
+    desdePago(pago(2, { date_created: local(2026, 1, 1), transaction_amount: 50.5 })),
+    desdePago(pago(3, { date_created: local(2026, 1, 4, 23), transaction_amount: 10 })),
+    desdePago(pago(4, { date_created: local(2026, 1, 5, 0), transaction_amount: 999 })),
+    desdePago(pago(5, { date_created: local(2026, 1, 2), transaction_amount: 7, currency_id: 'USD' })),
+    desdePago(pago(6, { date_created: local(2026, 1, 2), status: 'rejected', transaction_amount: 5000 })),
+    desdePago(pago(7, { date_created: local(2026, 1, 2), operation_type: 'account_fund', collector_id: 111 })),
+  ];
+  movs[1].categoria = 'comidas';
+  movs[2].categoria = 'comidas';
+
+  it('semana que cruza el año: 7 barras, mismo total que el resumen', () => {
+    const gastos = gastosDe(movs, YO, 'ARS');
+    const inicio = new Date(2025, 11, 29);
+    const serie = barras(gastos, 'semana', inicio);
+    expect(serie).toHaveLength(7);
+    expect(serie.map((b) => b.total)).toEqual([100, 0, 0, 50.5, 0, 0, 10]);
+    expect(totalEntre(gastos, inicio, sumarPeriodo('semana', inicio, 1))).toBe(160.5);
+  });
+
+  it('año con 12 barras y mes con los días del mes', () => {
+    const gastos = gastosDe(movs, YO, 'ARS');
+    expect(barras(gastos, 'anio', new Date(2026, 0, 1))).toHaveLength(12);
+    expect(barras(gastos, 'mes', new Date(2026, 1, 1))).toHaveLength(28);
+    expect(barras(gastos, 'anio', new Date(2026, 0, 1))[0].total).toBe(1059.5);
+  });
+
+  it('por categoría ordena de mayor a menor y no mezcla monedas ni traspasos', () => {
+    const cats = porCategoria(gastosDe(movs, YO, 'ARS'), new Date(2025, 11, 29), new Date(2026, 0, 5));
+    expect(cats).toEqual([{ categoria: null, total: 100 }, { categoria: 'comidas', total: 60.5 }]);
+    expect(gastosDe(movs, YO, 'USD')).toHaveLength(1);
+  });
+});
+
+describe('base de datos', () => {
+  it('volver a sincronizar no pierde tipo ni categoría', async () => {
+    const db = await nueva();
+    bd.guardar(db, [desdePago(pago(1))]);
+    bd.clasificar(db, 'mp:1', 'traspaso');
+    bd.categorizar(db, 'mp:1', 'ocio');
+    bd.guardar(db, [desdePago(pago(1, { status: 'refunded' }))]);
+    expect(bd.listar(db)).toHaveLength(1);
+    expect(bd.listar(db)[0]).toMatchObject({ estado: 'refunded', tipoUsuario: 'traspaso', categoria: 'ocio' });
+  });
+
+  it('migra una base vieja sin perder datos', async () => {
+    const SQL = await initSqlJs();
+    const vieja = new SQL.Database();
+    vieja.run(`CREATE TABLE movimientos (
+      id TEXT PRIMARY KEY, fuente TEXT, fecha TEXT, monto REAL, devuelto REAL, moneda TEXT,
+      estado TEXT, operacion TEXT, medio TEXT, pagador TEXT, cobrador TEXT, descripcion TEXT,
+      tipoUsuario TEXT);
+      CREATE TABLE config (clave TEXT PRIMARY KEY, valor TEXT);`);
+    vieja.run("INSERT INTO movimientos VALUES ('mp:9','mercadopago','2026-12-01T10:00:00Z',5,0,'ARS','approved','regular_payment','account_money','111','222','café','neutro')");
+    vieja.run("INSERT INTO config VALUES ('token','SECRETO')");
+    const restaurada = new SQL.Database(vieja.export());
+    expect(bd.preparar(restaurada)).toBe(true);
+    expect(bd.listar(restaurada)[0]).toMatchObject({ id: 'mp:9', tipoUsuario: 'traspaso', categoria: null });
+    expect(bd.leer(restaurada, 'token')).toBe('SECRETO');
+    expect(bd.listarCategorias(restaurada).length).toBeGreaterThan(5);
+    expect(bd.preparar(restaurada)).toBe(false);
+    expect(bd.preparar(new SQL.Database(restaurada.export()))).toBe(false);
+  });
+
+  it('crea, renombra y borra categorías', async () => {
+    const db = await nueva();
+    const c = bd.crearCategoria(db, '  Mascotas ');
+    expect(c.nombre).toBe('Mascotas');
+    expect(() => bd.crearCategoria(db, 'mascotas')).toThrow('Ya existe');
+    expect(() => bd.crearCategoria(db, '   ')).toThrow();
+    bd.renombrarCategoria(db, c.id, 'Perro');
+    bd.guardar(db, [desdePago(pago(1))]);
+    bd.categorizar(db, 'mp:1', c.id);
+    bd.borrarCategoria(db, c.id);
+    expect(bd.listarCategorias(db).some((x) => x.id === c.id)).toBe(false);
+    expect(bd.listar(db)[0].categoria).toBeNull();
+  });
+
+  it('exporta sin el token, con categorías, y restaura', async () => {
     const db = await nueva();
     bd.escribir(db, 'token', 'SECRETO');
+    const c = bd.crearCategoria(db, 'Mascotas');
     bd.guardar(db, [desdePago(pago(1))]);
+    bd.categorizar(db, 'mp:1', c.id);
     const copia = bd.exportar(db);
     expect(copia).not.toContain('SECRETO');
     const otra = await nueva();
     expect(bd.importar(otra, copia)).toBe(1);
     expect(bd.listar(otra)).toEqual(bd.listar(db));
+    expect(bd.listarCategorias(otra).some((x) => x.nombre === 'Mascotas')).toBe(true);
     expect(() => bd.importar(otra, '{}')).toThrow();
+  });
+
+  it('restaura una copia vieja (versión 1)', async () => {
+    const db = await nueva();
+    const vieja = JSON.stringify({ app: 'mensualidad', version: 1, movimientos: [{
+      id: 'mp:5', fuente: 'mercadopago', fecha: '2026-12-02T10:00:00Z', monto: 20, devuelto: 0, moneda: 'ARS',
+      estado: 'approved', operacion: 'regular_payment', medio: 'account_money', pagador: '111',
+      cobrador: '222', descripcion: 'viejo', tipoUsuario: 'neutro' }] });
+    expect(bd.importar(db, vieja)).toBe(1);
+    expect(bd.listar(db)[0]).toMatchObject({ id: 'mp:5', tipoUsuario: 'traspaso', categoria: null });
+    expect(() => bd.importar(db, JSON.stringify({ app: 'mensualidad', movimientos: [{ id: 1 }] }))).toThrow('dañada');
   });
 });
 

@@ -1,27 +1,51 @@
 import type { Database } from 'sql.js';
-import type { Movimiento, Tipo } from './logica';
+import { normalizarTipo, type Movimiento, type Tipo } from './logica';
 
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
-  'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'tipoUsuario'] as const;
+  'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-export function crearTablas(db: Database) {
+const VERSION = 2;
+
+export interface Categoria { id: string; nombre: string }
+
+export const CATEGORIAS_INICIALES: [string, string][] = [
+  ['supermercado', 'Supermercado'], ['comidas', 'Comidas y salidas'], ['transporte', 'Transporte'],
+  ['servicios', 'Servicios'], ['suscripciones', 'Suscripciones'], ['salud', 'Salud'],
+  ['ocio', 'Ocio'], ['ropa', 'Ropa'], ['hogar', 'Hogar'], ['educacion', 'Educación'], ['otros', 'Otros'],
+];
+
+export function preparar(db: Database): boolean {
   db.run(`CREATE TABLE IF NOT EXISTS movimientos (
     id TEXT PRIMARY KEY, fuente TEXT, fecha TEXT, monto REAL, devuelto REAL, moneda TEXT,
     estado TEXT, operacion TEXT, medio TEXT, pagador TEXT, cobrador TEXT, descripcion TEXT,
-    tipoUsuario TEXT);
-    CREATE TABLE IF NOT EXISTS config (clave TEXT PRIMARY KEY, valor TEXT);`);
+    categoria TEXT, tipoUsuario TEXT);
+    CREATE TABLE IF NOT EXISTS config (clave TEXT PRIMARY KEY, valor TEXT);
+    CREATE TABLE IF NOT EXISTS categorias (
+    id TEXT PRIMARY KEY, nombre TEXT NOT NULL, orden INTEGER NOT NULL);`);
+  const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
+  if (version >= VERSION) return false;
+  const columnas = db.exec('PRAGMA table_info(movimientos)')[0].values.map((f) => f[1]);
+  if (!columnas.includes('categoria')) db.run('ALTER TABLE movimientos ADD COLUMN categoria TEXT');
+  db.run("UPDATE movimientos SET tipoUsuario='traspaso' WHERE tipoUsuario='neutro'");
+  if (Number(db.exec('SELECT COUNT(*) FROM categorias')[0].values[0][0]) === 0) {
+    CATEGORIAS_INICIALES.forEach(([id, nombre], i) =>
+      db.run('INSERT INTO categorias VALUES (?,?,?)', [id, nombre, i]));
+  }
+  db.run(`PRAGMA user_version = ${VERSION}`);
+  return true;
 }
 
 export function guardar(db: Database, movs: Movimiento[]) {
-  const cambios = COLUMNAS.filter((c) => c !== 'id' && c !== 'tipoUsuario')
+  const cambios = COLUMNAS.filter((c) => c !== 'id' && c !== 'tipoUsuario' && c !== 'categoria')
     .map((c) => `${c}=excluded.${c}`).join(', ');
   const st = db.prepare(`INSERT INTO movimientos (${COLUMNAS.join(',')})
     VALUES (${COLUMNAS.map(() => '?').join(',')})
     ON CONFLICT(id) DO UPDATE SET ${cambios},
-      tipoUsuario=COALESCE(excluded.tipoUsuario, movimientos.tipoUsuario)`);
+      tipoUsuario=COALESCE(excluded.tipoUsuario, movimientos.tipoUsuario),
+      categoria=COALESCE(excluded.categoria, movimientos.categoria)`);
   db.run('BEGIN');
   try {
-    for (const m of movs) st.run(COLUMNAS.map((c) => m[c]));
+    for (const m of movs) st.run(COLUMNAS.map((c) => m[c] ?? null));
     db.run('COMMIT');
   } catch (e) {
     db.run('ROLLBACK');
@@ -34,13 +58,54 @@ export function guardar(db: Database, movs: Movimiento[]) {
 export function listar(db: Database): Movimiento[] {
   const st = db.prepare('SELECT * FROM movimientos');
   const filas: Movimiento[] = [];
-  while (st.step()) filas.push(st.getAsObject() as unknown as Movimiento);
+  while (st.step()) {
+    const m = st.getAsObject() as unknown as Movimiento;
+    m.tipoUsuario = normalizarTipo(m.tipoUsuario);
+    filas.push(m);
+  }
   st.free();
   return filas.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
 }
 
 export function clasificar(db: Database, id: string, tipo: Tipo) {
   db.run('UPDATE movimientos SET tipoUsuario=? WHERE id=?', [tipo, id]);
+}
+
+export function categorizar(db: Database, id: string, categoria: string | null) {
+  db.run('UPDATE movimientos SET categoria=? WHERE id=?', [categoria, id]);
+}
+
+export function listarCategorias(db: Database): Categoria[] {
+  const st = db.prepare('SELECT id, nombre FROM categorias ORDER BY orden, nombre');
+  const filas: Categoria[] = [];
+  while (st.step()) filas.push(st.getAsObject() as unknown as Categoria);
+  st.free();
+  return filas;
+}
+
+function nombreLibre(db: Database, nombre: string, excepto = ''): string {
+  const limpio = nombre.trim().slice(0, 40);
+  if (!limpio) throw new Error('Poné un nombre para la categoría.');
+  const repetido = listarCategorias(db).some((c) => c.id !== excepto && c.nombre.toLowerCase() === limpio.toLowerCase());
+  if (repetido) throw new Error('Ya existe una categoría con ese nombre.');
+  return limpio;
+}
+
+export function crearCategoria(db: Database, nombre: string): Categoria {
+  const limpio = nombreLibre(db, nombre);
+  const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const orden = Number(db.exec('SELECT COALESCE(MAX(orden), -1) + 1 FROM categorias')[0].values[0][0]);
+  db.run('INSERT INTO categorias VALUES (?,?,?)', [id, limpio, orden]);
+  return { id, nombre: limpio };
+}
+
+export function renombrarCategoria(db: Database, id: string, nombre: string) {
+  db.run('UPDATE categorias SET nombre=? WHERE id=?', [nombreLibre(db, nombre, id), id]);
+}
+
+export function borrarCategoria(db: Database, id: string) {
+  db.run('UPDATE movimientos SET categoria=NULL WHERE categoria=?', [id]);
+  db.run('DELETE FROM categorias WHERE id=?', [id]);
 }
 
 export function leer(db: Database, clave: string): string {
@@ -52,7 +117,30 @@ export function escribir(db: Database, clave: string, valor: string) {
 }
 
 export function exportar(db: Database): string {
-  return JSON.stringify({ app: 'mensualidad', version: 1, movimientos: listar(db) });
+  return JSON.stringify({ app: 'mensualidad', version: 2, categorias: listarCategorias(db), movimientos: listar(db) });
+}
+
+function aMovimiento(m: any): Movimiento {
+  if (typeof m?.id !== 'string' || typeof m.monto !== 'number' || typeof m.fecha !== 'string') {
+    throw new Error('La copia está dañada.');
+  }
+  const texto = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    id: m.id,
+    fuente: texto(m.fuente) || 'mercadopago',
+    fecha: m.fecha,
+    monto: m.monto,
+    devuelto: Number(m.devuelto ?? 0),
+    moneda: texto(m.moneda) || 'ARS',
+    estado: texto(m.estado),
+    operacion: texto(m.operacion),
+    medio: texto(m.medio),
+    pagador: texto(m.pagador),
+    cobrador: texto(m.cobrador),
+    descripcion: texto(m.descripcion),
+    categoria: typeof m.categoria === 'string' ? m.categoria : null,
+    tipoUsuario: normalizarTipo(m.tipoUsuario),
+  };
 }
 
 export function importar(db: Database, texto: string): number {
@@ -60,9 +148,13 @@ export function importar(db: Database, texto: string): number {
   if (copia?.app !== 'mensualidad' || !Array.isArray(copia.movimientos)) {
     throw new Error('El archivo no es una copia de Mensualidad.');
   }
-  const valido = (m: any) => typeof m?.id === 'string' && typeof m.monto === 'number' &&
-    COLUMNAS.every((c) => c in m);
-  if (!copia.movimientos.every(valido)) throw new Error('La copia está dañada.');
-  guardar(db, copia.movimientos);
-  return copia.movimientos.length;
+  const movs = copia.movimientos.map(aMovimiento);
+  const categorias: Categoria[] = Array.isArray(copia.categorias)
+    ? copia.categorias.filter((c: any) => typeof c?.id === 'string' && typeof c.nombre === 'string')
+    : [];
+  guardar(db, movs);
+  const orden = Number(db.exec('SELECT COALESCE(MAX(orden), -1) + 1 FROM categorias')[0].values[0][0]);
+  categorias.forEach((c, i) =>
+    db.run('INSERT OR IGNORE INTO categorias VALUES (?,?,?)', [c.id, c.nombre.slice(0, 40), orden + i]));
+  return movs.length;
 }

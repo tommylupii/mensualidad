@@ -4,7 +4,7 @@ import { etiquetaOperacion, tipoDe, tituloDe, type Movimiento } from '../logica'
 export function textoMonto(m: Movimiento, yo: string): { texto: string; clase: string } {
   const monto = plata(m.monto - m.devuelto, m.moneda);
   const tipo = tipoDe(m, yo);
-  if (tipo === 'gasto') return { texto: `−${monto}`, clase: '' };
+  if (tipo === 'gasto') return { texto: `−${monto}`, clase: 'gasto' };
   if (tipo === 'ingreso') return { texto: `+${monto}`, clase: 'ingreso' };
   return { texto: monto, clase: 'suave' };
 }

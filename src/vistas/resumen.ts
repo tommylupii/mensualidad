@@ -1,6 +1,6 @@
 import { app } from '../contexto';
 import * as bd from '../db';
-import { $, crear, nombreMes, plata, svg } from '../dom';
+import { $, crear, nombreMes, plata, plataCorta, svg } from '../dom';
 import {
   cuenta, esGastoPendiente, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
   sumarPeriodo, totales,
@@ -28,8 +28,8 @@ export function dibujarResumen() {
   const principal = monedas[0] ?? porMoneda[0]?.[0] ?? 'ARS';
   const t = porMoneda.find(([m]) => m === principal)?.[1] ?? { ingresos: 0, gastos: 0, ahorro: 0 };
   $('resumen-ahorro').textContent = plata(t.ahorro, principal);
-  $('resumen-ingresos').textContent = plata(t.ingresos, principal);
-  $('resumen-gastos').textContent = plata(t.gastos, principal);
+  $('resumen-ingresos').textContent = plataCorta(t.ingresos, principal);
+  $('resumen-gastos').textContent = plataCorta(t.gastos, principal);
 
   const inicio = inicioPeriodo('mes', ahora);
   const gastos = gastosDe(todos, yo, principal);

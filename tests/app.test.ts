@@ -133,6 +133,13 @@ describe('base de datos', () => {
     expect(bd.listar(db)[0].categoria).toBeNull();
   });
 
+  it('lista las categorías por nombre, sin distinguir tildes ni mayúsculas', async () => {
+    const db = await nueva();
+    for (const id of bd.listarCategorias(db).map((c) => c.id)) bd.borrarCategoria(db, id);
+    for (const nombre of ['zapatos', 'Árboles', 'banco', 'Ñandú', 'ocio']) bd.crearCategoria(db, nombre);
+    expect(bd.listarCategorias(db).map((c) => c.nombre)).toEqual(['Árboles', 'banco', 'Ñandú', 'ocio', 'zapatos']);
+  });
+
   it('exporta sin el token, con categorías, y restaura', async () => {
     const db = await nueva();
     bd.escribir(db, 'token', 'SECRETO');

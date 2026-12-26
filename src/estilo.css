@@ -9,6 +9,7 @@
   --acento: #007aff;
   --peligro: #d70015;
   --ingreso: #248a3d;
+  --gasto: #d70015;
   --barra: #257de0;
   --pista: #7676801f;
   --seleccion: #ffffff;
@@ -23,12 +24,14 @@
     --acento: #0a84ff;
     --peligro: #ff453a;
     --ingreso: #30d158;
+    --gasto: #ff453a;
     --barra: #338ced;
     --pista: #7676803d;
     --seleccion: #636366;
   }
 }
 html { background: var(--fondo); }
+html, body, button, input, select, summary, label { touch-action: manipulation; }
 body {
   max-width: 40rem; margin: 0 auto; background: var(--fondo); color: var(--texto);
   padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom));
@@ -103,7 +106,8 @@ td:last-child, th:last-child { text-align: right; }
 
 .selector { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .resumen3 { display: flex; padding: 12px 8px; margin-bottom: 12px; }
-.resumen3 > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; }
+.resumen3 > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; }
+.resumen3 strong { font-size: 15px; max-width: 100%; overflow-wrap: anywhere; text-align: center; font-variant-numeric: tabular-nums; }
 .resumen3 small { color: var(--suave); }
 .resumen3 .ingreso strong, .mov-monto.ingreso, .hoja-monto.ingreso { color: var(--ingreso); }
 .fichas { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
@@ -120,12 +124,12 @@ td:last-child, th:last-child { text-align: right; }
 .mov-monto { flex: none; font-variant-numeric: tabular-nums; }
 .mov-monto.suave { color: var(--suave); }
 
-dialog#hoja {
+dialog#hoja, dialog#hoja-categoria {
   margin: auto auto 0; width: 100%; max-width: 40rem; box-sizing: border-box; border: 0;
   border-radius: 16px 16px 0 0; background: var(--tarjeta); color: var(--texto);
   padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto;
 }
-dialog#hoja::backdrop { background: rgba(0, 0, 0, .4); }
+dialog#hoja::backdrop, dialog#hoja-categoria::backdrop { background: rgba(0, 0, 0, .4); }
 .hoja-cabecera h2 { margin: 0; font-size: 22px; }
 .hoja-cabecera p { margin: 2px 0; }
 .hoja-monto { font-size: 32px; font-weight: 700; letter-spacing: -.5px; }
@@ -175,3 +179,15 @@ label.fila.tarjeta input { flex: none; width: 24px; height: 24px; accent-color: 
 .deshacer { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 4px 16px; border-radius: 12px; background: var(--texto); color: var(--fondo); }
 .deshacer button { color: var(--fondo); font-weight: 700; text-decoration: underline; }
 dialog#categorizar::backdrop { background: var(--fondo); }
+
+.gasto, .resumen3 .gasto strong, .mov-monto.gasto, .hoja-monto.gasto, .tarjeta-hero .gasto { color: var(--gasto); }
+
+.titulo-con-accion { display: flex; align-items: center; justify-content: space-between; margin-right: 8px; }
+.titulo-con-accion button { font-size: 28px; line-height: 1; padding: 0; text-transform: none; }
+.fila-boton { width: 100%; color: var(--texto); text-align: left; }
+.fila-boton span { white-space: pre; }
+dialog#hoja-categoria h2 { margin: 0 0 12px; font-size: 22px; }
+dialog#hoja-categoria input { text-align: left; background: var(--pista); border-radius: 10px; padding: 0 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
+dialog#hoja-categoria .error { color: var(--gasto); min-height: 1.3em; margin: 6px 0; font-size: 15px; }
+dialog#hoja-categoria button.peligro { width: 100%; margin-top: 8px; }
+.grupo > li:not(.fila-cat) { padding: 0; }

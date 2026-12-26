@@ -13,8 +13,8 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-CDwCHi9D.js"></script>
-  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-BS_VwIj9.css">
+  <script type="module" crossorigin src="/mensualidad/assets/index-flb1rbV_.js"></script>
+  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-BOUqAD9G.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
   <header id="cabecera">
@@ -32,7 +32,7 @@
       <p class="suave">Ahorro del mes</p>
       <div class="dos">
         <div><small class="suave">Ingresos</small><strong class="ingreso" id="resumen-ingresos"></strong></div>
-        <div><small class="suave">Gastos</small><strong id="resumen-gastos"></strong></div>
+        <div><small class="suave">Gastos</small><strong class="gasto" id="resumen-gastos"></strong></div>
       </div>
       <p class="suave" id="resumen-comparacion"></p>
     </section>
@@ -90,6 +90,19 @@
   </main>
 
   <main id="vista-ajustes" hidden>
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Categorías</span>
+      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
+    </h2>
+    <ul id="cats" class="grupo"></ul>
+
+    <h2 class="titulo-grupo">Datos</h2>
+    <div class="grupo">
+      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
+      <label class="fila"><span>Restaurar copia</span>
+        <input id="importar" type="file" accept="application/json,.json" disabled></label>
+    </div>
+
     <h2 class="titulo-grupo">Mercado Pago</h2>
     <form id="config" class="grupo">
       <label class="fila"><span>Token</span>
@@ -98,25 +111,12 @@
         <input id="usuario" inputmode="numeric" placeholder="Se completa solo"></label>
       <div class="fila"><button class="boton" disabled>Guardar y sincronizar</button></div>
     </form>
-
-    <h2 class="titulo-grupo">Categorías</h2>
-    <ul id="cats" class="grupo"></ul>
-    <form id="nueva-cat" class="grupo">
-      <div class="fila">
-        <input id="nombre-cat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría">
-        <button disabled>Agregar</button>
-      </div>
-    </form>
-
-    <h2 class="titulo-grupo">Datos</h2>
     <div class="grupo">
-      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
-      <label class="fila"><span>Restaurar copia</span>
-        <input id="importar" type="file" accept="application/json,.json" disabled></label>
       <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
     </div>
   </main>
 
+  <dialog id="hoja-categoria" aria-label="Categoría"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
 

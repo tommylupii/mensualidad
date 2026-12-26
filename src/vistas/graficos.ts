@@ -5,6 +5,7 @@ import {
   barras, gastosDe, inicioPeriodo, monedasDeGastos, porCategoria, sumarPeriodo, totalEntre,
   type Barra, type Periodo,
 } from '../logica';
+import { dibujarPresupuesto } from './presupuesto';
 
 export const grafico: { periodo: Periodo; inicio: Date; moneda: string } = {
   periodo: 'mes', inicio: inicioPeriodo('mes', new Date()), moneda: '',
@@ -103,6 +104,13 @@ export function dibujarGraficos() {
   const serie = barras(gastos, periodo, inicio);
   dibujarBarras(serie, moneda);
   $('grafico-tiempo').setAttribute('aria-label', `Gastos por ${periodo === 'anio' ? 'mes' : 'día'}, total ${plata(total, moneda)}`);
+
+  if (periodo === 'mes') {
+    dibujarPresupuesto('presupuesto-graf', 'presupuesto-graf-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
+  } else {
+    $('presupuesto-graf').hidden = true;
+    $('presupuesto-graf-titulo').hidden = true;
+  }
 
   const cats = porCategoria(gastos, inicio, fin);
   $('categorias-graf').replaceChildren(...cats.map((c) => {

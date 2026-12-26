@@ -78,6 +78,21 @@ suite('app en el navegador', () => {
   const estado = (p: Page, texto: string) =>
     p.waitForFunction((t) => document.querySelector('#estado')!.textContent!.includes(t), { timeout: 10_000 }, texto);
   const ir = (p: Page, vista: string) => p.evaluate((v) => (document.querySelector(`[data-vista="${v}"]`) as HTMLElement).click(), vista);
+  const recargar = async (p: Page) => {
+    await p.evaluate(() => new Promise<void>((listo, mal) => {
+      setTimeout(() => {
+        const r = indexedDB.open('mensualidad', 1);
+        r.onerror = () => mal(r.error);
+        r.onsuccess = () => {
+          const t = r.result.transaction('archivos', 'readwrite');
+          t.objectStore('archivos').get('db');
+          t.oncomplete = () => { r.result.close(); listo(); };
+          t.onerror = () => mal(t.error);
+        };
+      }, 100);
+    }));
+    await p.reload();
+  };
   const visible = (p: Page, selector: string) =>
     p.$eval(selector, (e) => getComputedStyle(e).display !== 'none' && !e.parentElement?.closest('[hidden]'));
   const texto = (p: Page, selector: string) => p.$eval(selector, (e) => e.textContent ?? '');
@@ -138,7 +153,7 @@ suite('app en el navegador', () => {
       await tocar(p, '#hoja .segmentos', 'Traspaso');
       await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
 
-      await p.reload();
+      await recargar(p);
       await estado(p, 'Sincronizado');
       await ir(p, 'movs');
       const filas = await p.$$eval('#lista .mov', (bs) => bs.map((b) => b.textContent!));
@@ -266,7 +281,7 @@ suite('app en el navegador', () => {
       await ir(p, 'resumen');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok'), texto: expect.stringContaining('Quedan') });
 
-      await p.reload();
+      await recargar(p);
       await estado(p, 'Sincronizado');
       await ir(p, 'resumen');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok') });
@@ -275,6 +290,42 @@ suite('app en el navegador', () => {
       await fijarTope('');
       await ir(p, 'resumen');
       expect(await p.$eval('#resumen-presupuesto', (e) => (e as HTMLElement).hidden)).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('el presupuesto también se ve en Gráficos, solo en vista mensual y para el mes que se mira', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    const oculto = () => p.$eval('#presupuesto-graf', (e) => (e as HTMLElement).hidden);
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      expect(await oculto()).toBe(true);
+
+      await ir(p, 'movs');
+      await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
+      await tocar(p, '#hoja', 'Ocio');
+      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      await ir(p, 'ajustes');
+      await tocar(p, '#cats', 'Ocio');
+      await p.$eval('#hoja-categoria label input', (i) => { (i as HTMLInputElement).value = '2000'; });
+      await p.keyboard.press('Enter');
+
+      await ir(p, 'graf');
+      expect(await oculto()).toBe(false);
+      expect(await texto(p, '#presupuesto-graf')).toContain('Te pasaste');
+      expect(await texto(p, '#presupuesto-graf')).toContain('Ocio');
+
+      await p.click('#periodos [data-periodo="anio"]');
+      expect(await oculto()).toBe(true);
+      await p.click('#periodos [data-periodo="semana"]');
+      expect(await oculto()).toBe(true);
+      await p.click('#periodos [data-periodo="mes"]');
+      expect(await oculto()).toBe(false);
+
+      await p.click('#anterior');
+      expect(await oculto()).toBe(false);
+      expect(await p.$eval('#presupuesto-graf li', (li) => li.className)).toContain('tope-ok');
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });

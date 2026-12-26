@@ -115,8 +115,9 @@ td:last-child, th:last-child { text-align: right; }
 .resumen3 strong { font-size: 15px; max-width: 100%; overflow-wrap: anywhere; text-align: center; font-variant-numeric: tabular-nums; }
 .resumen3 small { color: var(--suave); }
 .resumen3 .ingreso strong, .mov-monto.ingreso, .hoja-monto.ingreso { color: var(--ingreso); }
-.fichas { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
+.fichas { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; margin: 0 -16px; padding-left: 16px; padding-right: 44px; scrollbar-width: none; }
 .fichas::-webkit-scrollbar { display: none; }
+.fichas:not(.envuelta) { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .fichas.envuelta { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .ficha { position: relative; flex: none; border-radius: 999px; min-height: 36px; padding: 0 14px; background: var(--pista); color: var(--texto); white-space: nowrap; }
 .ficha[aria-pressed="true"] { background: var(--boton); color: #fff; }

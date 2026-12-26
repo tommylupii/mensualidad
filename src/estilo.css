@@ -31,6 +31,7 @@
   }
 }
 html { background: var(--fondo); }
+html, body, button, input, select, summary, label { touch-action: manipulation; }
 body {
   max-width: 40rem; margin: 0 auto; background: var(--fondo); color: var(--texto);
   padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom));

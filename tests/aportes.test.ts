@@ -32,9 +32,16 @@ describe('sugerencias para un traspaso', () => {
     expect(sugerenciasDe(mov('mp:1', { monto: cuota / 100 }), YO, metas, [], nadie, HOY)).toEqual([{ meta: metas[0], aporte: null }]);
   });
 
-  it('no sugiere si el monto difiere aunque sea por un centavo', () => {
-    expect(sugerenciasDe(mov('mp:1', { monto: 1000.01 }), YO, metas, [], nadie, HOY)).toEqual([]);
-    expect(sugerenciasDe(mov('mp:1', { monto: 999.99 }), YO, metas, [], nadie, HOY)).toEqual([]);
+  it('acepta un margen de hasta el 5 % hacia arriba o hacia abajo, y justo en el borde', () => {
+    for (const monto of [1000, 1050, 950, 1049.99, 950.01]) {
+      expect(sugerenciasDe(mov('mp:1', { monto }), YO, metas, [], nadie, HOY)).toHaveLength(1);
+    }
+  });
+
+  it('no sugiere si el monto se pasa del 5 %', () => {
+    for (const monto of [1050.01, 949.99, 500, 2000, 1]) {
+      expect(sugerenciasDe(mov('mp:1', { monto }), YO, metas, [], nadie, HOY)).toEqual([]);
+    }
   });
 
   it('muestra todas las metas que coinciden', () => {
@@ -77,6 +84,12 @@ describe('sugerencias para un traspaso', () => {
     expect(sugerenciasDe(mov('mp:2'), YO, [vencida], [], nadie, HOY)).toEqual([]);
   });
 
+  it('vincula también un aporte a mano dentro del margen y registra el monto real del traspaso', () => {
+    const cargado = aporte({ id: 'a8', centavos: 98000, fecha: '2027-01-10' });
+    const r = sugerenciasDe(mov('mp:1', { monto: 1000 }), YO, [meta({ frecuencia: 'mes', fin: '2027-02-10' })], [cargado], nadie, HOY);
+    expect(r[0].aporte).toBe(cargado);
+  });
+
   it('propone vincular un aporte ya cargado a mano ese mismo día en vez de duplicarlo', () => {
     const cargado = aporte({ id: 'a9', centavos: 100000, fecha: '2027-01-10' });
     const r = sugerenciasDe(mov('mp:1'), YO, [meta({ frecuencia: 'mes', fin: '2027-02-10' })], [cargado], nadie, HOY);
@@ -94,7 +107,7 @@ describe('sugerencias para un traspaso', () => {
     const m1 = [meta({ frecuencia: 'mes', fin: '2027-02-10' })];
     const base = { centavos: 100000, fecha: '2027-01-10' };
     expect(sugerenciasDe(mov('mp:1'), YO, m1, [aporte({ ...base, fecha: '2027-01-09' })], nadie, HOY).every((s) => s.aporte === null)).toBe(true);
-    expect(sugerenciasDe(mov('mp:1'), YO, m1, [aporte({ ...base, centavos: 99999 })], nadie, HOY).every((s) => s.aporte === null)).toBe(true);
+    expect(sugerenciasDe(mov('mp:1'), YO, m1, [aporte({ ...base, centavos: 90000 })], nadie, HOY).every((s) => s.aporte === null)).toBe(true);
     expect(sugerenciasDe(mov('mp:1'), YO, m1, [aporte({ ...base, movimiento: 'mp:otro' })], nadie, HOY).every((s) => s.aporte === null)).toBe(true);
   });
 });

@@ -41,7 +41,7 @@ export function seccionAporte(
   const partes: Node[] = [crear('h3', 'Meta de ahorro')];
   const nombres = [...sugeridas.values()].map((s) => s.meta.nombre).join(', ');
   const explicacion = crear('p', sugeridas.size
-    ? `Parece un aporte: coincide con lo que tocaba ahorrar para ${nombres}. ¿A cuál fue?`
+    ? `Parece un aporte: coincide (con un margen del 5 %) con lo que tocaba ahorrar para ${nombres}. ¿A cuál fue?`
     : 'Si fue un aporte, elegí a qué meta.');
   explicacion.className = sugeridas.size ? '' : 'suave';
   partes.push(explicacion);

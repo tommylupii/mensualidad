@@ -4,6 +4,11 @@ import { avanceMeta, diasEntre, fechaATexto, parseFecha, type Aporte, type Meta 
 export interface Sugerencia { meta: Meta; aporte: Aporte | null }
 export interface Candidato { movimiento: Movimiento; sugerencias: Sugerencia[] }
 
+export const MARGEN = 0.05;
+
+export const coincide = (centavos: number, cuota: number | null): boolean =>
+  cuota !== null && cuota > 0 && Math.abs(centavos - cuota) <= cuota * MARGEN;
+
 export const centavosDe = (m: Movimiento): number => Math.round((m.monto - m.devuelto) * 100);
 
 type Cuotas = ReadonlyMap<string, number | null>;
@@ -22,9 +27,9 @@ function sugerir(
   for (const meta of metas) {
     const inicio = parseFecha(meta.inicio);
     if (!inicio || diasEntre(inicio, fecha) < 0) continue;
-    const cargado = aportes.find((a) => a.meta === meta.id && a.movimiento === null && a.centavos === centavos && a.fecha === dia);
+    const cargado = aportes.find((a) => a.meta === meta.id && a.movimiento === null && a.fecha === dia && coincide(centavos, a.centavos));
     if (cargado) salida.push({ meta, aporte: cargado });
-    else if (cuotas.get(meta.id) === centavos) salida.push({ meta, aporte: null });
+    else if (coincide(centavos, cuotas.get(meta.id) ?? null)) salida.push({ meta, aporte: null });
   }
   return salida;
 }

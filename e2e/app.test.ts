@@ -612,6 +612,20 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('traspasos: un monto dentro del 5 % de la cuota se sugiere y se registra con el monto real', async () => {
+    const { p, cerrar } = await abrir([RESERVA]);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1030');
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(true);
+      await p.click('#resumen-revisar');
+      await tocar(p, '#hoja', 'Viaje');
+      await ir(p, 'metas');
+      expect(await texto(p, '#metas')).toContain('$\u00a01.000 de $\u00a01.030');
+    } finally { await cerrar(); }
+  });
+
   it('traspasos: un monto distinto no se sugiere, pero se puede marcar a mano como aporte', async () => {
     const { p, cerrar } = await abrir([RESERVA]);
     try {

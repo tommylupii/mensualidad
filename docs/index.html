@@ -13,8 +13,8 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-BVnlxSgS.js"></script>
-  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-Cc97I1kI.css">
+  <script type="module" crossorigin src="/mensualidad/assets/index-CST5RY3N.js"></script>
+  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-CERSEZ7c.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
   <header id="cabecera">
@@ -95,6 +95,15 @@
     </details>
   </main>
 
+  <main id="vista-metas" hidden>
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Mis metas</span>
+      <button id="nueva-meta" aria-label="Agregar meta">+</button>
+    </h2>
+    <ul id="metas"></ul>
+    <p id="metas-vacio" class="vacio">Todavía no tenés metas. Tocá + para crear la primera y ver cuánto ahorrar por día, semana o mes.</p>
+  </main>
+
   <main id="vista-ajustes" hidden>
     <h2 class="titulo-grupo titulo-con-accion">
       <span>Categorías</span>
@@ -122,7 +131,9 @@
     </div>
   </main>
 
-  <dialog id="hoja-categoria" aria-label="Categoría"></dialog>
+  <dialog id="hoja-categoria" class="hoja-formulario" aria-label="Categoría"></dialog>
+  <dialog id="hoja-meta" class="hoja-formulario" aria-label="Meta de ahorro"></dialog>
+  <dialog id="hoja-aporte" class="hoja-formulario" aria-label="Aportes a la meta"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
 
@@ -138,6 +149,10 @@
     <button data-vista="graf">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10M12 21V3M19 21v-7"/></svg>
       <span>Gráficos</span>
+    </button>
+    <button data-vista="metas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>
+      <span>Metas</span>
     </button>
     <button data-vista="ajustes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>

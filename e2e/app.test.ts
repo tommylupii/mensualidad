@@ -540,6 +540,32 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('traspasos: al sincronizar pregunta solo por los traspasos nuevos que coinciden con una meta', async () => {
+    const extras: object[] = [];
+    const { p, problemas, cerrar } = await abrir(extras);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#hoja')).toBe(false);
+
+      extras.push(RESERVA);
+      await p.click('#sincronizar');
+      await p.waitForFunction(() => (document.querySelector('#hoja') as HTMLDialogElement).open, { timeout: 10_000 });
+      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
+      expect(await texto(p, '#hoja')).toContain('Viaje · coincide');
+
+      await p.keyboard.press('Escape');
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado');
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(await p.$eval('#hoja', (d) => (d as HTMLDialogElement).open)).toBe(false);
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('traspasos: "No es un aporte" no vuelve a preguntar, ni después de recargar, hasta volver a preguntar', async () => {
     const { p, cerrar } = await abrir([RESERVA]);
     try {

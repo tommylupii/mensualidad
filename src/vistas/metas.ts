@@ -1,4 +1,4 @@
-import { app, error, persistir } from '../contexto';
+import { app, error, estado as avisar, persistir } from '../contexto';
 import * as dm from '../dbmetas';
 import { $, crear, fechaLarga, plataAuto, svg } from '../dom';
 import { montoACentavos } from '../logica';
@@ -81,9 +81,15 @@ function tarjeta(m: Meta, a: ReturnType<typeof avanceMeta>, hoy: Date) {
     pie.append(cuota);
   }
   if (a.estado === 'al_dia' || a.estado === 'atrasada') {
-    const aporte = crear('button', 'Aporté');
+    const debido = a.cuota as number;
+    const aporte = crear('button', `Aporté ${pesos(debido)}`);
     aporte.className = 'boton';
-    aporte.onclick = () => abrirAportes(m.id);
+    aporte.setAttribute('aria-label', `Aporté ${pesos(debido)} a ${m.nombre}`);
+    aporte.onclick = () => {
+      dm.registrarAporte(app.db, m.id, debido, fechaATexto(new Date()));
+      guardado();
+      avisar(`Aporte de ${pesos(debido)} registrado en ${m.nombre}.`);
+    };
     pie.append(aporte);
   }
   if (pie.childNodes.length) partes.push(pie);
@@ -254,37 +260,9 @@ function pintarAportes() {
   resumen.className = 'suave';
   cabecera.append(crear('h2', meta.nombre), resumen);
 
-  const form = crear('form') as HTMLFormElement;
-  form.noValidate = true;
-  const monto = campo('Monto aportado, en pesos', 'text', '', { placeholder: '5000' });
-  monto.input.inputMode = 'decimal';
-  const fecha = campo('Fecha', 'date', fechaATexto(hoy), { max: fechaATexto(hoy) });
-  const mensaje = crear('p');
-  mensaje.className = 'error';
-  mensaje.setAttribute('role', 'alert');
-  const agregar = crear('button', 'Agregar aporte');
-  agregar.className = 'boton';
-  form.append(monto.rotulo, fecha.rotulo, mensaje, agregar);
-  form.onsubmit = (ev) => {
-    ev.preventDefault();
-    const centavos = montoACentavos(monto.input.value);
-    if (centavos === null) {
-      mensaje.textContent = 'El aporte tiene que ser un monto mayor que cero, por ejemplo 5000.';
-      return;
-    }
-    try {
-      dm.registrarAporte(app.db, meta.id, centavos, fecha.input.value);
-    } catch (e) {
-      mensaje.textContent = mensajeDe(e);
-      return;
-    }
-    guardado();
-    pintarAportes();
-  };
-
-  const partes: Node[] = [cabecera, form, crear('h3', 'Aportes')];
+  const partes: Node[] = [cabecera, crear('h3', 'Aportes')];
   if (lista.length === 0) {
-    const vacio = crear('p', 'Todavía no hay aportes.');
+    const vacio = crear('p', 'Todavía no hay aportes. Tocá "Aporté" cuando ahorres lo que te toca.');
     vacio.className = 'suave';
     partes.push(vacio);
   } else {

@@ -234,3 +234,5 @@ dialog.hoja-formulario input[type="date"] { min-height: 44px; }
 .meta-cuota { align-items: flex-start; text-align: left; }
 dialog.hoja-formulario ul.grupo .fila span:first-child { flex: 1; }
 dialog.hoja-formulario ul button.peligro { width: auto; margin-top: 0; }
+.meta-pie { flex-direction: column; align-items: stretch; gap: 10px; }
+.meta-pie .boton { width: 100%; }

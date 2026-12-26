@@ -32,6 +32,7 @@
     --seleccion: #636366;
   }
 }
+[hidden] { display: none !important; }
 html { background: var(--fondo); }
 html, body, button, input, select, summary, label { touch-action: manipulation; }
 body {

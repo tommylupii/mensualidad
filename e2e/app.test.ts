@@ -290,6 +290,42 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('el presupuesto también se ve en Gráficos, solo en vista mensual y para el mes que se mira', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    const oculto = () => p.$eval('#presupuesto-graf', (e) => (e as HTMLElement).hidden);
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      expect(await oculto()).toBe(true);
+
+      await ir(p, 'movs');
+      await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
+      await tocar(p, '#hoja', 'Ocio');
+      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      await ir(p, 'ajustes');
+      await tocar(p, '#cats', 'Ocio');
+      await p.$eval('#hoja-categoria label input', (i) => { (i as HTMLInputElement).value = '2000'; });
+      await p.keyboard.press('Enter');
+
+      await ir(p, 'graf');
+      expect(await oculto()).toBe(false);
+      expect(await texto(p, '#presupuesto-graf')).toContain('Te pasaste');
+      expect(await texto(p, '#presupuesto-graf')).toContain('Ocio');
+
+      await p.click('#periodos [data-periodo="anio"]');
+      expect(await oculto()).toBe(true);
+      await p.click('#periodos [data-periodo="semana"]');
+      expect(await oculto()).toBe(true);
+      await p.click('#periodos [data-periodo="mes"]');
+      expect(await oculto()).toBe(false);
+
+      await p.click('#anterior');
+      expect(await oculto()).toBe(false);
+      expect(await p.$eval('#presupuesto-graf li', (li) => li.className)).toContain('tope-ok');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('restaura los topes de una copia nueva', async () => {
     const { p, cerrar } = await abrir();
     const archivo = join(carpeta, 'copia-con-topes.json');

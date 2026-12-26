@@ -5,6 +5,16 @@ import { buscarMovimientos, desdeCuando } from './mp';
 import { abrirDetalle } from './vistas/detalle';
 import { candidatosAhora } from './vistas/detalle-aporte';
 
+const ESPERA_AL_VOLVER = 60_000;
+let ultimaVez = 0;
+
+export async function sincronizarAlVolver() {
+  if (document.visibilityState !== 'visible') return;
+  if (!bd.leer(app.db, 'token') || app.ocupado) return;
+  if (Date.now() - ultimaVez < ESPERA_AL_VOLVER) return;
+  await sincronizar();
+}
+
 export async function sincronizar() {
   const token = bd.leer(app.db, 'token');
   if (!token) { estado('Cargá tu token en Ajustes.'); app.irA('ajustes'); return; }
@@ -20,6 +30,7 @@ export async function sincronizar() {
     bd.guardar(app.db, movs);
     bd.escribir(app.db, 'ultima', inicio.toISOString());
     await persistir();
+    ultimaVez = Date.now();
     app.refrescar();
     estado(`Sincronizado: ${movs.length} movimientos revisados.`);
     const nuevo = candidatosAhora().find((c) => !conocidos.has(c.movimiento.id));

@@ -1,0 +1,28 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos y tests
+        run: npm run verificar
+      - name: Pruebas en el navegador
+        run: npm run test:e2e
+        env:
+          CI: "true"
+      - name: docs al día
+        if: github.ref == 'refs/heads/main'
+        run: npm run verificar:docs

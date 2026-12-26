@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mensualidad">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>Mensualidad</title>
+</head>
+<body>
+  <h1>Mensualidad</h1>
+  <p id="estado">Cargando…</p>
+  <p>
+    <button id="sincronizar" disabled>Sincronizar</button>
+    <label>Mes <select id="mes"></select></label>
+  </p>
+  <section id="totales"></section>
+  <ul id="lista"></ul>
+  <details id="ajustes">
+    <summary>Ajustes</summary>
+    <form id="config">
+      <label>Access Token de producción
+        <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Número de usuario (se completa solo)
+        <input id="usuario" inputmode="numeric"></label>
+      <button disabled>Guardar y sincronizar</button>
+    </form>
+    <p><button id="exportar" disabled>Exportar copia</button></p>
+    <p><label>Restaurar copia <input id="importar" type="file" accept="application/json,.json" disabled></label></p>
+    <p><button id="olvidar" disabled>Borrar token de este teléfono</button></p>
+  </details>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

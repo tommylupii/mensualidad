@@ -6,7 +6,7 @@ const bloque = (inicio: string) => {
   const desde = css.indexOf(inicio);
   return css.slice(desde, css.indexOf('}', desde));
 };
-const colores = (texto: string) => Object.fromEntries([...texto.matchAll(/--([a-z]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
+const colores = (texto: string) => Object.fromEntries([...texto.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
 const claro = colores(bloque(':root {'));
 const oscuro = { ...claro, ...colores(bloque('@media (prefers-color-scheme: dark)')) };
 
@@ -24,7 +24,7 @@ const temas = { claro, oscuro };
 describe.each(Object.entries(temas))('contraste en modo %s', (_nombre, t) => {
   it.each([
     ['texto', 'tarjeta'], ['texto', 'fondo'], ['suave', 'tarjeta'], ['suave', 'fondo'],
-    ['acento', 'tarjeta'], ['acento', 'fondo'], ['gasto', 'tarjeta'], ['ingreso', 'tarjeta'], ['aviso', 'tarjeta'],
+    ['acento', 'tarjeta'], ['acento', 'fondo'], ['tinte-texto', 'tinte'], ['gasto', 'tarjeta'], ['ingreso', 'tarjeta'], ['aviso', 'tarjeta'],
   ])('%s sobre %s llega a 4,5:1', (texto, fondo) => {
     expect(contraste(t[texto], t[fondo])).toBeGreaterThanOrEqual(4.5);
   });

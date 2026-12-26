@@ -2,7 +2,7 @@ import initSqlJs from 'sql.js';
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import './estilo.css';
 import { cargarArchivo } from './almacen';
-import { app, error, estado, persistir } from './contexto';
+import { app, error, estado, limpiarEstado, persistir } from './contexto';
 import * as bd from './db';
 import { $ } from './dom';
 import { usuarioDesdeToken } from './logica';
@@ -30,6 +30,7 @@ function dibujarTodo() {
 const TITULOS: Record<string, string> = { resumen: 'Resumen', movs: 'Movimientos', graf: 'Gráficos', metas: 'Metas', ajustes: 'Ajustes' };
 
 function mostrar(vista: string) {
+  if (!app.ocupado) limpiarEstado();
   for (const id of Object.keys(TITULOS)) $(`vista-${id}`).hidden = id !== vista;
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => {
     if (b.dataset.vista === vista) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');

@@ -4,11 +4,12 @@
   --fondo: #f2f2f7;
   --tarjeta: #ffffff;
   --texto: #000000;
-  --suave: #6c6c70;
+  --suave: #68686c;
   --separador: #c6c6c8;
-  --acento: #007aff;
+  --acento: #0066cc;
+  --boton: #0066cc;
   --peligro: #d70015;
-  --ingreso: #248a3d;
+  --ingreso: #1e7a35;
   --gasto: #d70015;
   --barra: #257de0;
   --aviso: #b25000;
@@ -23,6 +24,7 @@
     --suave: #98989f;
     --separador: #38383a;
     --acento: #0a84ff;
+    --boton: #0a6ad6;
     --peligro: #ff453a;
     --ingreso: #30d158;
     --gasto: #ff453a;
@@ -46,7 +48,7 @@ h2 { font-size: 20px; margin: 1.2rem 0 .4rem; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; color: var(--acento); min-height: 44px; min-width: 44px; padding: 0 .75rem; cursor: pointer; }
 button:disabled { opacity: .4; }
-button.boton { background: var(--acento); color: #fff; border-radius: 12px; width: 100%; font-weight: 600; }
+button.boton { background: var(--boton); color: #fff; border-radius: 12px; width: 100%; font-weight: 600; }
 button.peligro { color: var(--peligro); }
 select { background: var(--pista); border: 0; border-radius: 8px; min-height: 36px; padding: 0 .5rem; }
 input[type="text"], input[type="password"], input:not([type]), input[inputmode] {
@@ -117,7 +119,7 @@ td:last-child, th:last-child { text-align: right; }
 .fichas::-webkit-scrollbar { display: none; }
 .fichas.envuelta { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .ficha { flex: none; border-radius: 999px; min-height: 36px; padding: 0 14px; background: var(--pista); color: var(--texto); white-space: nowrap; }
-.ficha[aria-pressed="true"] { background: var(--acento); color: #fff; }
+.ficha[aria-pressed="true"] { background: var(--boton); color: #fff; }
 .vacio { text-align: center; color: var(--suave); padding: 2rem 0; }
 .mov { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; min-height: 56px; text-align: left; color: var(--texto); }
 .mov-texto { display: flex; flex-direction: column; min-width: 0; }

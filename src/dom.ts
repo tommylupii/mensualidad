@@ -13,8 +13,13 @@ export const svg = (tag: string, atributos: Record<string, string | number>, tex
 };
 
 export const plata = (n: number, moneda: string) => {
-  try { return n.toLocaleString('es-AR', { style: 'currency', currency: moneda }); }
-  catch { return `${moneda} ${n.toFixed(2)}`; }
+  const entero = Math.round(n * 100) % 100 === 0;
+  const decimales = entero ? 0 : 2;
+  try {
+    return n.toLocaleString('es-AR', {
+      style: 'currency', currency: moneda, minimumFractionDigits: decimales, maximumFractionDigits: decimales,
+    });
+  } catch { return `${moneda} ${n.toFixed(decimales)}`; }
 };
 
 export const fechaLarga = (d: Date, opciones: Intl.DateTimeFormatOptions) =>

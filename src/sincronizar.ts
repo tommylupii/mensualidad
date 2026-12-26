@@ -17,7 +17,7 @@ export async function sincronizarAlVolver() {
 
 export async function sincronizar() {
   const token = bd.leer(app.db, 'token');
-  if (!token) { estado('Cargá tu token en Ajustes.'); app.irA('ajustes'); return; }
+  if (!token) { app.irA('ajustes'); estado('Cargá tu token en Ajustes.'); return; }
   if (app.ocupado) return;
   app.ocupado = true;
   $('sincronizar').classList.add('girando');

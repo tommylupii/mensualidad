@@ -2,7 +2,7 @@ import initSqlJs from 'sql.js';
 import { describe, expect, it } from 'vitest';
 import * as bd from '../src/db';
 import {
-  agruparPorDia, barras, claveDescripcion, desdePago, etiquetaOperacion, gastosDe, iguales, inicioPeriodo,
+  agruparPorDia, avancePresupuesto, barras, montoACentavos, claveDescripcion, desdePago, etiquetaOperacion, gastosDe, iguales, inicioPeriodo,
   gastoMesYMesPrevio, porCategoria, siguientePendiente, sumarPeriodo, tipoDe, tituloDe, totalEntre, totales, usuarioDesdeToken,
 } from '../src/logica';
 import { buscarMovimientos } from '../src/mp';
@@ -271,5 +271,62 @@ describe('resumen del mes', () => {
   it('cruza el año', () => {
     const enero = [g(2025, 12, 10, 70), g(2026, 1, 5, 20)];
     expect(gastoMesYMesPrevio(enero, new Date(2026, 0, 15, 9))).toEqual({ actual: 20, previo: 70 });
+  });
+});
+
+describe('presupuesto por categoría', () => {
+  const gasto = (dia: number, categoria: string | null, pesos: number) =>
+    ({ t: new Date(2026, 11, dia, 12).getTime(), centavos: Math.round(pesos * 100), categoria });
+  const desde = new Date(2026, 11, 1);
+  const hasta = new Date(2027, 0, 1);
+
+  it('calcula lo gastado, lo que queda y el estado de cada tope', () => {
+    const topes = new Map([['a', 100000], ['b', 100000], ['c', 100000], ['d', 100000]]);
+    const gastos = [gasto(2, 'a', 500), gasto(3, 'b', 800), gasto(4, 'c', 1000.01), gasto(5, 'c', 500)];
+    const { filas } = avancePresupuesto(gastos, topes, desde, hasta);
+    const por = Object.fromEntries(filas.map((f) => [f.categoria, f]));
+    expect(por.a).toMatchObject({ gastado: 500, tope: 1000, restante: 500, estado: 'ok' });
+    expect(por.b).toMatchObject({ gastado: 800, estado: 'cerca' });
+    expect(por.c).toMatchObject({ gastado: 1500.01, estado: 'pasado' });
+    expect(por.c.restante).toBeCloseTo(-500.01);
+    expect(por.d).toMatchObject({ gastado: 0, porcentaje: 0, estado: 'ok' });
+    expect(filas.map((f) => f.categoria)).toEqual(['c', 'b', 'a', 'd']);
+  });
+
+  it('llegar justo al tope no es pasarse, y sí es estar cerca', () => {
+    const { filas } = avancePresupuesto([gasto(2, 'a', 1000)], new Map([['a', 100000]]), desde, hasta);
+    expect(filas[0]).toMatchObject({ estado: 'cerca', restante: 0, porcentaje: 100 });
+  });
+
+  it('solo cuenta el período pedido y junta aparte los gastos sin categoría', () => {
+    const gastos = [
+      gasto(2, 'a', 100), gasto(3, null, 70), gasto(4, null, 30),
+      { t: new Date(2026, 10, 30, 23).getTime(), centavos: 99900, categoria: 'a' },
+      { t: new Date(2027, 0, 1, 0).getTime(), centavos: 99900, categoria: 'a' },
+    ];
+    const r = avancePresupuesto(gastos, new Map([['a', 100000]]), desde, hasta);
+    expect(r.filas[0].gastado).toBe(100);
+    expect(r.sinCategoria).toBe(100);
+  });
+
+  it('ignora los topes que no son positivos y no falla sin topes', () => {
+    expect(avancePresupuesto([gasto(2, 'a', 5)], new Map([['a', 0]]), desde, hasta).filas).toEqual([]);
+    expect(avancePresupuesto([], new Map(), desde, hasta)).toEqual({ filas: [], sinCategoria: 0 });
+  });
+});
+
+describe('montoACentavos', () => {
+  it('entiende los formatos con los que se escribe una plata', () => {
+    expect(montoACentavos('50000')).toBe(5000000);
+    expect(montoACentavos('50.000')).toBe(5000000);
+    expect(montoACentavos('$ 1.234.567,89')).toBe(123456789);
+    expect(montoACentavos('1500,5')).toBe(150050);
+    expect(montoACentavos('1500.50')).toBe(150050);
+  });
+
+  it('rechaza lo vacío, lo cero, lo negativo y lo que no es un número', () => {
+    for (const malo of ['', '   ', '0', '0,00', '-5', 'abc', '1,2,3', '10,555', '1e5']) {
+      expect(montoACentavos(malo), malo).toBeNull();
+    }
   });
 });

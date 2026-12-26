@@ -532,10 +532,10 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#resumen-aportes-texto')).toContain('1 traspaso');
 
       await p.click('#resumen-revisar');
-      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
-      expect(await texto(p, '#hoja')).toContain('Viaje · coincide');
-      await tocar(p, '#hoja', 'Viaje');
-      expect(await visible(p, '#hoja')).toBe(false);
+      expect(await texto(p, '#hoja-revision')).toContain('¿Fue un aporte');
+      expect(await texto(p, '#hoja-revision')).toContain('Viaje · coincide');
+      await tocar(p, '#hoja-revision', 'Viaje');
+      expect(await visible(p, '#hoja-revision')).toBe(false);
       expect(await visible(p, '#resumen-aportes')).toBe(false);
 
       await ir(p, 'metas');
@@ -564,19 +564,19 @@ suite('app en el navegador', () => {
       await conectar(p);
       await crearMetaViaje(p, '1000');
       await ir(p, 'ajustes');
-      expect(await visible(p, '#hoja')).toBe(false);
+      expect(await visible(p, '#hoja-revision')).toBe(false);
 
       extras.push(RESERVA);
       await p.click('#sincronizar');
-      await p.waitForFunction(() => (document.querySelector('#hoja') as HTMLDialogElement).open, { timeout: 10_000 });
-      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
-      expect(await texto(p, '#hoja')).toContain('Viaje · coincide');
+      await p.waitForFunction(() => (document.querySelector('#hoja-revision') as HTMLDialogElement).open, { timeout: 10_000 });
+      expect(await texto(p, '#hoja-revision')).toContain('¿Fue un aporte');
+      expect(await texto(p, '#hoja-revision')).toContain('Viaje · coincide');
 
       await p.keyboard.press('Escape');
       await p.click('#sincronizar');
       await estado(p, 'Sincronizado');
       await new Promise((ok) => setTimeout(ok, 300));
-      expect(await p.$eval('#hoja', (d) => (d as HTMLDialogElement).open)).toBe(false);
+      expect(await p.$eval('#hoja-revision', (d) => (d as HTMLDialogElement).open)).toBe(false);
       await ir(p, 'resumen');
       expect(await visible(p, '#resumen-aportes')).toBe(true);
       expect(problemas).toEqual([]);
@@ -590,7 +590,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await crearMetaViaje(p, '1000');
       const volver = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      const abierta = () => p.$eval('#hoja', (d) => (d as HTMLDialogElement).open);
+      const abierta = () => p.$eval('#hoja-revision', (d) => (d as HTMLDialogElement).open);
 
       extras.push(RESERVA);
       await volver();
@@ -599,8 +599,62 @@ suite('app en el navegador', () => {
 
       await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 120_000; });
       await volver();
-      await p.waitForFunction(() => (document.querySelector('#hoja') as HTMLDialogElement).open, { timeout: 10_000 });
-      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
+      await p.waitForFunction(() => (document.querySelector('#hoja-revision') as HTMLDialogElement).open, { timeout: 10_000 });
+      expect(await texto(p, '#hoja-revision')).toContain('¿Fue un aporte');
+    } finally { await cerrar(); }
+  });
+
+  const RESERVA2 = pago(16, 0, { description: 'Reserva viaje 2', operation_type: 'account_fund', payer_id: 111, collector_id: 111, transaction_amount: 1000 });
+
+  it('traspasos: la revisión es simple y pasa por todos, aunque el primer aporte cambie la cuota', async () => {
+    const { p, problemas, cerrar } = await abrir([RESERVA, RESERVA2]);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      await ir(p, 'resumen');
+      expect(await texto(p, '#resumen-aportes-texto')).toContain('2 traspasos');
+
+      await p.click('#resumen-revisar');
+      const hoja = () => texto(p, '#hoja-revision');
+      expect(await hoja()).toContain('1 de 2');
+      expect(await hoja()).toContain('¿Fue un aporte? Elegí la meta');
+      expect(await hoja()).not.toContain('Tipo');
+      expect(await hoja()).not.toContain('Listo');
+      expect(await p.$$('#hoja-revision [aria-label="Tipo de movimiento"]')).toHaveLength(0);
+      expect(await p.$$eval('#hoja-revision button', (b) => b.map((x) => x.textContent))).toEqual(['×', 'Viaje · coincide', 'No fue un aporte']);
+
+      await tocar(p, '#hoja-revision', 'Viaje');
+      expect(await visible(p, '#hoja-revision')).toBe(true);
+      expect(await hoja()).toContain('2 de 2');
+      expect(await hoja()).toContain('Viaje · coincide');
+      await tocar(p, '#hoja-revision', 'Viaje');
+      expect(await visible(p, '#hoja-revision')).toBe(false);
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+      await ir(p, 'metas');
+      expect(await texto(p, '#metas')).toContain('$\u00a02.000 de $\u00a01.000');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('traspasos: la revisión se cierra con la cruz o tocando afuera y lo pendiente sigue avisado', async () => {
+    const { p, cerrar } = await abrir([RESERVA, RESERVA2]);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      await ir(p, 'resumen');
+      const abierta = () => p.$eval('#hoja-revision', (d) => (d as HTMLDialogElement).open);
+
+      await p.click('#resumen-revisar');
+      expect(await abierta()).toBe(true);
+      await p.click('#hoja-revision .revision-cerrar');
+      expect(await abierta()).toBe(false);
+      expect(await texto(p, '#resumen-aportes-texto')).toContain('2 traspasos');
+
+      await p.click('#resumen-revisar');
+      await tocar(p, '#hoja-revision', 'No fue un aporte');
+      await p.$eval('#hoja-revision', (d) => (d as HTMLElement).click());
+      expect(await abierta()).toBe(false);
+      expect(await texto(p, '#resumen-aportes-texto')).toContain('1 traspaso');
     } finally { await cerrar(); }
   });
 
@@ -611,8 +665,8 @@ suite('app en el navegador', () => {
       await crearMetaViaje(p, '1000');
       await ir(p, 'resumen');
       await p.click('#resumen-revisar');
-      await tocar(p, '#hoja', 'No es un aporte');
-      expect(await visible(p, '#hoja')).toBe(false);
+      await tocar(p, '#hoja-revision', 'No fue un aporte');
+      expect(await visible(p, '#hoja-revision')).toBe(false);
       expect(await visible(p, '#resumen-aportes')).toBe(false);
 
       await recargar(p);
@@ -637,7 +691,7 @@ suite('app en el navegador', () => {
       await ir(p, 'resumen');
       expect(await visible(p, '#resumen-aportes')).toBe(true);
       await p.click('#resumen-revisar');
-      await tocar(p, '#hoja', 'Viaje');
+      await tocar(p, '#hoja-revision', 'Viaje');
       await ir(p, 'metas');
       expect(await texto(p, '#metas')).toContain('$\u00a01.000 de $\u00a01.030');
     } finally { await cerrar(); }

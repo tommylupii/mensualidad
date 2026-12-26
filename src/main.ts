@@ -12,6 +12,7 @@ import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
 import { dibujarMetas, iniciarMetas } from './vistas/metas';
+import { iniciarRevision } from './vistas/revision';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
@@ -55,6 +56,7 @@ async function iniciar() {
   iniciarDetalle();
   iniciarAjustes();
   iniciarMetas();
+  iniciarRevision();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;

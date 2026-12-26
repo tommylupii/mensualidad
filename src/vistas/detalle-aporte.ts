@@ -11,9 +11,7 @@ export function candidatosAhora(): Candidato[] {
   return candidatos(bd.listar(app.db), yo, dm.listarMetas(app.db), dm.listarAportes(app.db), dm.listarDescartes(app.db), new Date());
 }
 
-export function seccionAporte(
-  m: Movimiento, yo: string, cambiar: (accion: () => void) => void, resolver: (accion: () => void) => void,
-): Node[] {
+export function seccionAporte(m: Movimiento, yo: string, cambiar: (accion: () => void) => void): Node[] {
   if (!cuenta(m) || m.moneda !== 'ARS' || centavosDe(m) <= 0) return [];
   const hoy = new Date();
   const metas = dm.listarMetas(app.db);
@@ -54,7 +52,7 @@ export function seccionAporte(
     b.className = 'ficha';
     b.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-label', `Es un aporte de ${plataAuto(centavosDe(m) / 100, 'ARS')} a ${meta.nombre}`);
-    b.onclick = () => resolver(() => {
+    b.onclick = () => cambiar(() => {
       if (sugerencia?.aporte) dm.vincularAporte(app.db, sugerencia.aporte.id, m.id);
       else dm.registrarAporte(app.db, meta.id, centavosDe(m), fechaATexto(new Date(m.fecha)), m.id);
     });
@@ -72,7 +70,7 @@ export function seccionAporte(
   } else if (sugeridas.size) {
     const no = crear('button', 'No es un aporte');
     no.className = 'enlace';
-    no.onclick = () => resolver(() => dm.descartarMovimiento(app.db, m.id));
+    no.onclick = () => cambiar(() => dm.descartarMovimiento(app.db, m.id));
     partes.push(no);
   }
   return partes;

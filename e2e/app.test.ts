@@ -566,6 +566,27 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('traspasos: al volver a la app sincroniza sola, pero no más de una vez por minuto', async () => {
+    const extras: object[] = [];
+    const { p, cerrar } = await abrir(extras);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      const volver = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      const abierta = () => p.$eval('#hoja', (d) => (d as HTMLDialogElement).open);
+
+      extras.push(RESERVA);
+      await volver();
+      await new Promise((ok) => setTimeout(ok, 500));
+      expect(await abierta()).toBe(false);
+
+      await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 120_000; });
+      await volver();
+      await p.waitForFunction(() => (document.querySelector('#hoja') as HTMLDialogElement).open, { timeout: 10_000 });
+      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
+    } finally { await cerrar(); }
+  });
+
   it('traspasos: "No es un aporte" no vuelve a preguntar, ni después de recargar, hasta volver a preguntar', async () => {
     const { p, cerrar } = await abrir([RESERVA]);
     try {

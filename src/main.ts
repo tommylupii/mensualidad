@@ -6,7 +6,7 @@ import { app, error, estado, persistir } from './contexto';
 import * as bd from './db';
 import { $ } from './dom';
 import { usuarioDesdeToken } from './logica';
-import { sincronizar } from './sincronizar';
+import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
@@ -106,6 +106,7 @@ async function iniciar() {
   dibujarGraficos();
 
   estado('Listo.');
+  document.addEventListener('visibilitychange', () => { void sincronizarAlVolver(); });
   await sincronizar();
 }
 

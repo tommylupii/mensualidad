@@ -4,6 +4,7 @@ PWA personal para llevar el registro de gastos e ingresos desde Mercado Pago. Lo
 
 ## Cómo trabajar
 
+- **Despejar las dudas antes de empezar.** Si algo del pedido no está claro, o hay más de una forma razonable de hacerlo, preguntarle al usuario antes de escribir código. No suponer. Solo se decide a criterio propio cuando el usuario lo dice explícitamente ("hacé lo que te parezca").
 - **Una rama por cada cosa nueva.** Salir siempre de `main` actualizado, con nombre `feat/...`, `fix/...` o `chore/...`. Nunca trabajar directo sobre `main`.
 - **Commits atómicos.** Cada commit hace una sola cosa, deja el proyecto compilando y con los tests en verde, y tiene un mensaje corto en español, en imperativo ("Agrega categorías"). No mezclar refactors, funciones y configuración en un mismo commit.
 - **Tests.** Cada función nueva y cada arreglo llevan su test. Antes de unir una rama a `main` tienen que pasar `npm test` y `npm run build`.

@@ -502,6 +502,23 @@ suite('app en el navegador', () => {
   const abrirMovimiento = (p: Page, rotulo: string) =>
     p.$$eval('#lista .mov', (bs, t) => (bs.find((b) => b.textContent!.includes(t)) as HTMLElement).click(), rotulo);
 
+  it('los movimientos muestran la hora, y el detalle la fecha completa con hora', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      const hora = /\b\d{2}:\d{2}\b/;
+      await ir(p, 'movs');
+      expect(await p.$$eval('#lista .mov-sub', (s) => s.every((e) => /^\d{2}:\d{2} · /.test(e.textContent ?? '')) && s.length > 0)).toBe(true);
+      await ir(p, 'resumen');
+      expect(await p.$$eval('#resumen-ultimos .mov-sub', (s) => s.every((e) => /^\d{1,2} [a-z]{3}\.?, \d{2}:\d{2} · /.test(e.textContent ?? '')) && s.length > 0)).toBe(true);
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Gimnasio');
+      expect(await texto(p, '#hoja')).toMatch(/\d{1,2} de [a-z]+, 12:00 ·/);
+      expect(await texto(p, '#hoja')).toMatch(hora);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('traspasos: avisa en Resumen, sugiere la meta que coincide, la vincula y se puede deshacer', async () => {
     const { p, problemas, cerrar } = await abrir([RESERVA]);
     try {

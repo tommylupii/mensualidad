@@ -81,6 +81,6 @@ export function dibujarResumen() {
   $('resumen-categorias').hidden = cats.length === 0;
 
   $('resumen-ultimos').replaceChildren(...todos.slice(0, 6).map((m) =>
-    filaMovimiento(m, yo, nombres, () => abrirDetalle(m.id))));
+    filaMovimiento(m, yo, nombres, () => abrirDetalle(m.id), true)));
   $('resumen-ultimos').hidden = todos.length === 0;
 }

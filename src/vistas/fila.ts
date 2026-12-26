@@ -1,4 +1,4 @@
-import { crear, plata } from '../dom';
+import { crear, fechaYHora, horaDe, plata } from '../dom';
 import { etiquetaOperacion, tipoDe, tituloDe, type Movimiento } from '../logica';
 
 export function textoMonto(m: Movimiento, yo: string): { texto: string; clase: string } {
@@ -9,7 +9,7 @@ export function textoMonto(m: Movimiento, yo: string): { texto: string; clase: s
   return { texto: monto, clase: 'suave' };
 }
 
-export function filaMovimiento(m: Movimiento, yo: string, nombres: Map<string, string>, alTocar: () => void) {
+export function filaMovimiento(m: Movimiento, yo: string, nombres: Map<string, string>, alTocar: () => void, conDia = false) {
   const tipo = tipoDe(m, yo);
   const pendiente = tipo === 'gasto' && !(m.categoria && nombres.has(m.categoria));
   const detalle = tipo === 'gasto'
@@ -21,7 +21,9 @@ export function filaMovimiento(m: Movimiento, yo: string, nombres: Map<string, s
   boton.className = 'mov';
   const texto = crear('span');
   texto.className = 'mov-texto';
-  const sub = crear('span', `${detalle} · ${etiquetaOperacion(m.operacion)}`);
+  const cuando = new Date(m.fecha);
+  const momento = conDia ? fechaYHora(cuando, { day: 'numeric', month: 'short' }).replace('.,', ',') : horaDe(cuando);
+  const sub = crear('span', `${momento} · ${detalle} · ${etiquetaOperacion(m.operacion)}`);
   sub.className = pendiente ? 'mov-sub pendiente' : 'mov-sub';
   const titulo = crear('span', tituloDe(m));
   titulo.className = 'mov-titulo';

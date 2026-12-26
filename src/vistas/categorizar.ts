@@ -1,6 +1,6 @@
 import { app, guardando } from '../contexto';
 import * as bd from '../db';
-import { $, crear, fechaLarga, plata } from '../dom';
+import { $, crear, fechaYHora, plata } from '../dom';
 import { etiquetaOperacion, iguales, pendientes, siguientePendiente, tituloDe, type Tipo } from '../logica';
 
 interface Accion { texto: string; deshacer: () => void }
@@ -63,7 +63,7 @@ function pintar() {
     tarjeta.className = 'tarjeta categorizar-tarjeta';
     const monto = crear('p', `−${plata(m.monto - m.devuelto, m.moneda)}`);
     monto.className = 'hoja-monto';
-    const fecha = crear('p', `${fechaLarga(new Date(m.fecha), { weekday: 'long', day: 'numeric', month: 'long' })} · ${etiquetaOperacion(m.operacion)}`);
+    const fecha = crear('p', `${fechaYHora(new Date(m.fecha), { weekday: 'long', day: 'numeric', month: 'long' })} · ${etiquetaOperacion(m.operacion)}`);
     fecha.className = 'suave';
     tarjeta.append(crear('small', `${quedan} ${quedan === 1 ? 'gasto sin categoría' : 'gastos sin categoría'}`), crear('h2', tituloDe(m)), fecha, monto);
     partes.push(tarjeta);

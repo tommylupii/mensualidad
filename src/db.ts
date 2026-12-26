@@ -1,11 +1,11 @@
 import type { Database } from 'sql.js';
-import { listarAportes, listarMetas, restaurarMetas } from './dbmetas';
+import { listarAportes, listarDescartes, listarMetas, restaurarMetas } from './dbmetas';
 import { normalizarTipo, type Movimiento, type Tipo } from './logica';
 
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 4;
+const VERSION = 5;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -29,7 +29,8 @@ export function preparar(db: Database): boolean {
     id TEXT PRIMARY KEY, nombre TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0),
     inicio TEXT NOT NULL, fin TEXT NOT NULL, frecuencia TEXT NOT NULL, inflacion REAL);
     CREATE TABLE IF NOT EXISTS aportes (
-    id TEXT PRIMARY KEY, meta TEXT NOT NULL, fecha TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0));`);
+    id TEXT PRIMARY KEY, meta TEXT NOT NULL, fecha TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0), movimiento TEXT);
+    CREATE TABLE IF NOT EXISTS descartes (movimiento TEXT PRIMARY KEY);`);
   const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
   if (version >= VERSION) return false;
   const columnas = db.exec('PRAGMA table_info(movimientos)')[0].values.map((f) => f[1]);
@@ -39,6 +40,9 @@ export function preparar(db: Database): boolean {
     CATEGORIAS_INICIALES.forEach(([id, nombre], i) =>
       db.run('INSERT INTO categorias VALUES (?,?,?)', [id, nombre, i]));
   }
+  const columnasAportes = db.exec('PRAGMA table_info(aportes)')[0].values.map((f) => f[1]);
+  if (!columnasAportes.includes('movimiento')) db.run('ALTER TABLE aportes ADD COLUMN movimiento TEXT');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS aporte_movimiento ON aportes(movimiento) WHERE movimiento IS NOT NULL');
   db.run(`PRAGMA user_version = ${VERSION}`);
   return true;
 }
@@ -163,8 +167,8 @@ export function escribir(db: Database, clave: string, valor: string) {
 export function exportar(db: Database): string {
   const topes = [...listarTopes(db)].map(([categoria, centavos]) => ({ categoria, centavos }));
   return JSON.stringify({
-    app: 'mensualidad', version: 4, categorias: listarCategorias(db), topes, metas: listarMetas(db),
-    aportes: listarAportes(db), movimientos: listar(db),
+    app: 'mensualidad', version: 5, categorias: listarCategorias(db), topes, metas: listarMetas(db),
+    aportes: listarAportes(db), descartes: [...listarDescartes(db)], movimientos: listar(db),
   });
 }
 
@@ -211,6 +215,6 @@ export function importar(db: Database, texto: string): number {
       db.run('INSERT OR IGNORE INTO topes VALUES (?,?)', [t.categoria, t.centavos]);
     }
   }
-  restaurarMetas(db, copia.metas, copia.aportes);
+  restaurarMetas(db, copia.metas, copia.aportes, copia.descartes);
   return movs.length;
 }

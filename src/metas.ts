@@ -13,7 +13,7 @@ export interface Meta {
   inflacion: number | null;
 }
 
-export interface Aporte { id: string; meta: string; fecha: string; centavos: number }
+export interface Aporte { id: string; meta: string; fecha: string; centavos: number; movimiento: string | null }
 
 export type Cuotas = Record<Frecuencia, number>;
 

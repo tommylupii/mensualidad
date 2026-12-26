@@ -1,6 +1,6 @@
 import { app, guardando } from '../contexto';
 import * as bd from '../db';
-import { $, crear, fechaLarga, plata } from '../dom';
+import { $, crear, fechaYHora, plata } from '../dom';
 import { etiquetaOperacion, iguales, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
 import { candidatosAhora, seccionAporte } from './detalle-aporte';
 import { textoMonto } from './fila';
@@ -49,7 +49,7 @@ function pintar() {
   const cabecera = crear('div');
   cabecera.className = 'hoja-cabecera';
   const titulo = crear('h2', tituloDe(m));
-  const fecha = crear('p', `${fechaLarga(new Date(m.fecha), { weekday: 'long', day: 'numeric', month: 'long' })} · ${etiquetaOperacion(m.operacion)}`);
+  const fecha = crear('p', `${fechaYHora(new Date(m.fecha), { weekday: 'long', day: 'numeric', month: 'long' })} · ${etiquetaOperacion(m.operacion)}`);
   fecha.className = 'suave';
   cabecera.append(titulo, fecha, importe);
 

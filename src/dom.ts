@@ -20,6 +20,12 @@ export const plata = (n: number, moneda: string) => {
 export const fechaLarga = (d: Date, opciones: Intl.DateTimeFormatOptions) =>
   d.toLocaleDateString('es-AR', opciones);
 
+export const horaDe = (d: Date) =>
+  d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+export const fechaYHora = (d: Date, opciones: Intl.DateTimeFormatOptions) =>
+  `${fechaLarga(d, opciones)}, ${horaDe(d)}`;
+
 export function etiquetaDia(d: Date, hoy = new Date()): string {
   const inicio = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dias = Math.round((inicio(hoy) - inicio(d)) / 86_400_000);

@@ -5,16 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "telefono": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "telefono": "vite --host"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "verificar:docs": "bash scripts/verificar-docs.sh"
   },
   "dependencies": {
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/sql.js": "^1.16.1",
+    "puppeteer-core": "^26.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",

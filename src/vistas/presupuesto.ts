@@ -7,7 +7,7 @@ const TEXTO_ESTADO = { ok: 'Quedan', cerca: 'Casi en el tope: quedan', pasado: '
 
 export function dibujarPresupuesto(
   idLista: string, idTitulo: string, gastosArs: Gasto[], nombres: Map<string, string>, inicio: Date,
-) {
+): boolean {
   const topes = bd.listarTopes(app.db);
   const { filas, sinCategoria } = avancePresupuesto(gastosArs, topes, inicio, sumarPeriodo('mes', inicio, 1));
   const lista = $(idLista);
@@ -41,4 +41,5 @@ export function dibujarPresupuesto(
     items.push(li);
   }
   lista.replaceChildren(...items);
+  return hay;
 }

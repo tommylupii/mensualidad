@@ -248,6 +248,10 @@ suite('app en el navegador', () => {
       await ir(p, 'resumen');
       expect(await visible(p, '#resumen-presupuesto')).toBe(false);
       expect(await visible(p, '#resumen-presupuesto-titulo')).toBe(false);
+      expect(await visible(p, '#resumen-presupuesto-pista')).toBe(true);
+      await p.click('#resumen-presupuesto-pista');
+      expect(await visible(p, '#vista-ajustes')).toBe(true);
+      await ir(p, 'resumen');
 
       await ir(p, 'movs');
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
@@ -267,6 +271,7 @@ suite('app en el navegador', () => {
       await fijarTope('2.000');
       expect(await p.$$eval('#cats small', (s) => s.map((x) => x.textContent))).toEqual([expect.stringContaining('2.000')]);
       await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-presupuesto-pista')).toBe(false);
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-pasado'), texto: expect.stringContaining('Te pasaste') });
       expect((await fila()).texto).toContain(String(GIMNASIO - 2000));
       expect(await texto(p, '#resumen-presupuesto')).toContain('Sin categoría');
@@ -289,6 +294,7 @@ suite('app en el navegador', () => {
       await ir(p, 'ajustes');
       await fijarTope('');
       await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-presupuesto-pista')).toBe(true);
       expect(await p.$eval('#resumen-presupuesto', (e) => (e as HTMLElement).hidden)).toBe(true);
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }

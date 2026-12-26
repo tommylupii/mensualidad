@@ -9,12 +9,16 @@ import { inicioPeriodo, sumarPeriodo, usuarioDesdeToken, type Periodo } from './
 import { sincronizar } from './sincronizar';
 import { dibujarCategorias } from './vistas/ajustes';
 import { dibujarGraficos, grafico } from './vistas/graficos';
-import { dibujarMovimientos } from './vistas/movimientos';
+import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
+import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 
 function dibujarTodo() {
+  const y = window.scrollY;
   dibujarMovimientos();
   dibujarGraficos();
   dibujarCategorias();
+  repintarDetalle();
+  window.scrollTo(0, y);
 }
 
 const TITULOS: Record<string, string> = { movs: 'Movimientos', graf: 'Gráficos', ajustes: 'Ajustes' };
@@ -38,8 +42,8 @@ async function iniciar() {
   app.refrescar = dibujarTodo;
   app.refrescar();
 
-  $('mes').onchange = dibujarMovimientos;
-  $('sin-categoria').onchange = dibujarMovimientos;
+  iniciarMovimientos();
+  iniciarDetalle();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;
   $('periodo').onchange = () => {

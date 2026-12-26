@@ -19,3 +19,16 @@ export const plata = (n: number, moneda: string) => {
 
 export const fechaLarga = (d: Date, opciones: Intl.DateTimeFormatOptions) =>
   d.toLocaleDateString('es-AR', opciones);
+
+export function etiquetaDia(d: Date, hoy = new Date()): string {
+  const inicio = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((inicio(hoy) - inicio(d)) / 86_400_000);
+  if (dias === 0) return 'Hoy';
+  if (dias === 1) return 'Ayer';
+  return fechaLarga(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+}
+
+export const nombreMes = (d: Date) => {
+  const texto = fechaLarga(d, { month: 'long', year: 'numeric' });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};

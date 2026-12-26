@@ -22,12 +22,14 @@
   <p id="estado" role="status">Cargando…</p>
 
   <main id="vista-movs">
-    <p class="controles">
-      <label>Mes <select id="mes"></select></label>
-    </p>
+    <div class="selector">
+      <button id="mes-anterior" aria-label="Mes anterior">‹</button>
+      <strong id="mes-rotulo"></strong>
+      <button id="mes-siguiente" aria-label="Mes siguiente">›</button>
+    </div>
     <section id="totales"></section>
-    <p><label><input type="checkbox" id="sin-categoria"> Solo gastos sin categoría</label></p>
-    <ul id="lista"></ul>
+    <div id="filtros" class="fichas" role="group" aria-label="Filtrar"></div>
+    <div id="lista"></div>
   </main>
 
   <main id="vista-graf" hidden>
@@ -80,6 +82,8 @@
       <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
     </div>
   </main>
+
+  <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
 
   <nav id="barra" aria-label="Secciones">
     <button data-vista="movs" aria-current="page">

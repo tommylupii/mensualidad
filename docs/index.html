@@ -13,8 +13,8 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-CZ224st2.js"></script>
-  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-DUjw_P-w.css">
+  <script type="module" crossorigin src="/mensualidad/assets/index-DBN3Uyfg.js"></script>
+  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-alg0zVgA.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
   <header id="cabecera">
@@ -37,14 +37,15 @@
       <p class="suave" id="resumen-comparacion"></p>
     </section>
 
-    <section id="resumen-pendientes" class="tarjeta aviso" hidden>
-      <span id="resumen-pendientes-texto"></span>
-      <button id="resumen-categorizar" class="boton">Categorizar</button>
-    </section>
-
-    <section id="resumen-aportes" class="tarjeta aviso" hidden>
-      <span id="resumen-aportes-texto"></span>
-      <button id="resumen-revisar" class="boton">Revisar</button>
+    <section id="resumen-avisos" class="tarjeta avisos" hidden>
+      <div id="resumen-pendientes" class="aviso" hidden>
+        <span id="resumen-pendientes-texto"></span>
+        <button id="resumen-categorizar" class="boton">Categorizar</button>
+      </div>
+      <div id="resumen-aportes" class="aviso" hidden>
+        <span id="resumen-aportes-texto"></span>
+        <button id="resumen-revisar" class="boton">Revisar</button>
+      </div>
     </section>
 
     <h2 class="titulo-grupo" id="resumen-presupuesto-titulo" hidden>Presupuesto del mes</h2>
@@ -110,19 +111,6 @@
   </main>
 
   <main id="vista-ajustes" hidden>
-    <h2 class="titulo-grupo titulo-con-accion">
-      <span>Categorías</span>
-      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
-    </h2>
-    <ul id="cats" class="grupo"></ul>
-
-    <h2 class="titulo-grupo">Datos</h2>
-    <div class="grupo">
-      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
-      <label class="fila"><span>Restaurar copia</span>
-        <input id="importar" type="file" accept="application/json,.json" disabled></label>
-    </div>
-
     <h2 class="titulo-grupo">Mercado Pago</h2>
     <form id="config" class="grupo">
       <label class="fila"><span>Token</span>
@@ -134,6 +122,19 @@
     <div class="grupo">
       <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
     </div>
+
+    <h2 class="titulo-grupo">Datos</h2>
+    <div class="grupo">
+      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
+      <div class="fila"><button id="restaurar" disabled>Restaurar copia…</button>
+        <input id="importar" type="file" accept="application/json,.json" hidden></div>
+    </div>
+
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Categorías</span>
+      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
+    </h2>
+    <ul id="cats" class="grupo"></ul>
   </main>
 
   <dialog id="hoja-categoria" class="hoja-formulario" aria-label="Categoría"></dialog>

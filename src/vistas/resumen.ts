@@ -47,16 +47,15 @@ export function dibujarResumen() {
   const aviso = $('resumen-pendientes');
   aviso.hidden = pendientes === 0;
   $('resumen-pendientes-texto').textContent = pendientes === 1
-    ? 'Tenés 1 gasto sin categoría' : `Tenés ${pendientes} gastos sin categoría`;
+    ? '1 gasto sin categoría' : `${pendientes} gastos sin categoría`;
 
   const hayPresupuesto = dibujarPresupuesto('resumen-presupuesto', 'resumen-presupuesto-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
   $('resumen-presupuesto-pista').hidden = hayPresupuesto;
 
   const posibles = candidatosAhora().length;
   $('resumen-aportes').hidden = posibles === 0;
-  $('resumen-aportes-texto').textContent = posibles === 1
-    ? 'Tenés 1 traspaso que podría ser un aporte a tus metas'
-    : `Tenés ${posibles} traspasos que podrían ser aportes a tus metas`;
+  $('resumen-aportes-texto').textContent = posibles === 1 ? '1 traspaso para revisar' : `${posibles} traspasos para revisar`;
+  $('resumen-avisos').hidden = pendientes === 0 && posibles === 0;
 
   const cats = porCategoria(gastos, inicio, sumarPeriodo('mes', inicio, 1)).slice(0, 5);
   const totalMes = hastaHoy;

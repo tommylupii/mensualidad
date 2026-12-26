@@ -112,7 +112,7 @@ suite('app en el navegador', () => {
     try {
       await conectar(p);
       await ir(p, 'resumen');
-      expect(await texto(p, '#resumen-pendientes-texto')).toBe(`Tenés ${GASTOS_PENDIENTES} gastos sin categoría`);
+      expect(await texto(p, '#resumen-pendientes-texto')).toBe(`${GASTOS_PENDIENTES} gastos sin categoría`);
       expect(await visible(p, '#resumen-pendientes')).toBe(true);
       expect(await texto(p, '#resumen-ingresos')).toContain('450.000');
       expect(await p.$('#lista img, #resumen-ultimos img')).toBeNull();
@@ -515,6 +515,39 @@ suite('app en el navegador', () => {
       await tocar(p, '#metas', 'Aporté');
       expect(await texto(p, '#estado')).toContain('Aporte de');
       await p.waitForFunction(() => document.querySelector('#estado')!.textContent === '', { timeout: 12_000 });
+    } finally { await cerrar(); }
+  });
+
+  it('Ajustes pone Mercado Pago primero, restaura con un botón propio y no muestra "0 gastos"', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      const titulos = await p.$$eval('#vista-ajustes h2', (hs) => hs.map((h) => h.textContent!.replace('+', '').trim()));
+      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Categorías']);
+      expect(await p.$eval('#importar', (i) => (i as HTMLInputElement).hidden)).toBe(true);
+      const [selector] = await Promise.all([p.waitForFileChooser(), p.click('#restaurar')]);
+      await selector.cancel();
+      const filas = await p.$$eval('#cats .fila-boton', (bs) => bs.map((b) => b.textContent!));
+      expect(filas.length).toBeGreaterThan(0);
+      expect(filas.some((f) => f.includes('0 gastos'))).toBe(false);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('Resumen junta los avisos en un solo bloque con textos cortos', async () => {
+    const { p, cerrar } = await abrir([RESERVA]);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      await ir(p, 'resumen');
+      expect(await p.$$('#resumen-avisos')).toHaveLength(1);
+      expect(await p.$$eval('#resumen-avisos .aviso', (a) => a.filter((x) => !(x as HTMLElement).hidden).length)).toBe(2);
+      expect(await texto(p, '#resumen-aportes-texto')).toBe('1 traspaso para revisar');
+      await p.click('#resumen-revisar');
+      await tocar(p, '#hoja-revision', 'No fue un aporte');
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+      expect(await visible(p, '#resumen-avisos')).toBe(true);
     } finally { await cerrar(); }
   });
 

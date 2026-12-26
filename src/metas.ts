@@ -102,3 +102,9 @@ export function avanceMeta(meta: Meta, aportes: readonly Aporte[], hoy: Date): A
   const calculadas = estado === 'al_dia' || estado === 'atrasada' ? cuotas(falta, hoy, fin as Date) : null;
   return { objetivo, aportado, falta, porcentaje, estado, cuotas: calculadas, cuota: calculadas ? calculadas[meta.frecuencia] : null };
 }
+
+export function leerPorcentaje(texto: string): number {
+  const t = texto.trim().replace(/\s*%$/, '').replace(',', '.');
+  if (!t) return 0;
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { plataAuto } from '../src/dom';
 import {
-  avanceMeta, cuotas, diasEntre, fechaATexto, mesesEntre, objetivoEfectivo, parseFecha, periodos,
+  avanceMeta, cuotas, diasEntre, fechaATexto, leerPorcentaje, mesesEntre, objetivoEfectivo, parseFecha, periodos,
   type Aporte, type Meta,
 } from '../src/metas';
 
@@ -144,5 +145,29 @@ describe('estado y avance de una meta', () => {
 
   it('tolera una fecha dañada sin romperse', () => {
     expect(avanceMeta(meta({ fin: 'x' }), [], hoyMitad).estado).toBe('vencida');
+  });
+});
+
+describe('leerPorcentaje', () => {
+  it('entiende coma, punto y el símbolo %, y trata lo vacío como cero', () => {
+    expect(leerPorcentaje('2')).toBe(2);
+    expect(leerPorcentaje('2,5')).toBe(2.5);
+    expect(leerPorcentaje(' 3.75 % ')).toBe(3.75);
+    expect(leerPorcentaje('')).toBe(0);
+    expect(leerPorcentaje('   ')).toBe(0);
+  });
+
+  it('devuelve NaN con lo que no es un número positivo', () => {
+    for (const malo of ['abc', '-2', '2,5,1', '1e3', '%%', '2 3']) expect(leerPorcentaje(malo), malo).toBeNaN();
+  });
+});
+
+describe('plataAuto', () => {
+  it('muestra centavos solo cuando el monto es chico', () => {
+    expect(plataAuto(5.53, 'ARS')).toContain('5,53');
+    expect(plataAuto(99.5, 'ARS')).toContain('99,50');
+    expect(plataAuto(16667, 'ARS')).not.toContain(',');
+    expect(plataAuto(100, 'ARS')).not.toContain(',');
+    expect(plataAuto(-250.4, 'ARS')).not.toContain(',');
   });
 });

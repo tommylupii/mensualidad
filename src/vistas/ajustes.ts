@@ -17,7 +17,7 @@ export function dibujarCategorias() {
     const boton = crear('button');
     boton.className = 'fila fila-boton';
     const cantidad = usos.get(c.id) ?? 0;
-    const derecha = crear('span', `${cantidad} ${cantidad === 1 ? 'gasto' : 'gastos'}  ›`);
+    const derecha = crear('span', cantidad === 0 ? '›' : `${cantidad} ${cantidad === 1 ? 'gasto' : 'gastos'}  ›`);
     derecha.className = 'suave';
     const izquierda = crear('span', c.nombre);
     const tope = topes.get(c.id);

@@ -107,19 +107,6 @@
   </main>
 
   <main id="vista-ajustes" hidden>
-    <h2 class="titulo-grupo titulo-con-accion">
-      <span>Categorías</span>
-      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
-    </h2>
-    <ul id="cats" class="grupo"></ul>
-
-    <h2 class="titulo-grupo">Datos</h2>
-    <div class="grupo">
-      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
-      <label class="fila"><span>Restaurar copia</span>
-        <input id="importar" type="file" accept="application/json,.json" disabled></label>
-    </div>
-
     <h2 class="titulo-grupo">Mercado Pago</h2>
     <form id="config" class="grupo">
       <label class="fila"><span>Token</span>
@@ -131,6 +118,19 @@
     <div class="grupo">
       <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
     </div>
+
+    <h2 class="titulo-grupo">Datos</h2>
+    <div class="grupo">
+      <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
+      <div class="fila"><button id="restaurar" disabled>Restaurar copia…</button>
+        <input id="importar" type="file" accept="application/json,.json" hidden></div>
+    </div>
+
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Categorías</span>
+      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
+    </h2>
+    <ul id="cats" class="grupo"></ul>
   </main>
 
   <dialog id="hoja-categoria" class="hoja-formulario" aria-label="Categoría"></dialog>

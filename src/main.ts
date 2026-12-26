@@ -95,6 +95,7 @@ async function iniciar() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   };
+  $('restaurar').onclick = () => $('importar').click();
   $('importar').onchange = async () => {
     const campo = $<HTMLInputElement>('importar');
     try {

@@ -2,8 +2,8 @@ import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, nombreMes, plata, plataCorta, svg } from '../dom';
 import {
-  cuenta, esGastoPendiente, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
-  sumarPeriodo, totales,
+  avancePresupuesto, cuenta, esGastoPendiente, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
+  sumarPeriodo, totales, type Gasto,
 } from '../logica';
 import { abrirDetalle } from './detalle';
 import { filaMovimiento } from './fila';
@@ -44,6 +44,8 @@ export function dibujarResumen() {
   $('resumen-pendientes-texto').textContent = pendientes === 1
     ? 'Tenés 1 gasto sin categoría' : `Tenés ${pendientes} gastos sin categoría`;
 
+  dibujarPresupuesto(gastosDe(todos, yo, 'ARS'), nombres, inicio);
+
   const cats = porCategoria(gastos, inicio, sumarPeriodo('mes', inicio, 1)).slice(0, 5);
   const totalMes = hastaHoy;
   $('resumen-categorias').replaceChildren(...(cats.length ? cats : []).map((c) => {
@@ -67,4 +69,42 @@ export function dibujarResumen() {
   $('resumen-ultimos').replaceChildren(...todos.slice(0, 6).map((m) =>
     filaMovimiento(m, yo, nombres, () => abrirDetalle(m.id))));
   $('resumen-ultimos').hidden = todos.length === 0;
+}
+
+const TEXTO_ESTADO = { ok: 'Quedan', cerca: 'Casi en el tope: quedan', pasado: 'Te pasaste' } as const;
+
+function dibujarPresupuesto(gastosArs: Gasto[], nombres: Map<string, string>, inicio: Date) {
+  const topes = bd.listarTopes(app.db);
+  const { filas, sinCategoria } = avancePresupuesto(gastosArs, topes, inicio, sumarPeriodo('mes', inicio, 1));
+  const lista = $('resumen-presupuesto');
+  const hay = filas.length > 0;
+  lista.hidden = !hay;
+  $('resumen-presupuesto-titulo').hidden = !hay;
+  const items = filas.map((f) => {
+    const li = crear('li');
+    li.className = `fila-cat tope-${f.estado}`;
+    const fila = crear('div');
+    fila.append(crear('span', nombres.get(f.categoria) ?? 'Categoría'),
+      crear('span', `${plataCorta(f.gastado, 'ARS')} de ${plataCorta(f.tope, 'ARS')}`));
+    const barra = svg('svg', { 'aria-hidden': 'true' });
+    barra.append(
+      svg('rect', { class: 'pista', width: '100%', height: 8, rx: 4 }),
+      svg('rect', { class: 'relleno', width: `${Math.min(Math.max(f.porcentaje, 1), 100)}%`, height: 8, rx: 4 }),
+    );
+    const estado = crear('small', `${TEXTO_ESTADO[f.estado]} ${plataCorta(Math.abs(f.restante), 'ARS')}`);
+    estado.className = 'estado-tope';
+    li.append(fila, barra, estado);
+    return li;
+  });
+  if (hay && sinCategoria > 0) {
+    const li = crear('li');
+    li.className = 'fila-cat';
+    const fila = crear('div');
+    fila.append(crear('span', 'Sin categoría'), crear('span', plataCorta(sinCategoria, 'ARS')));
+    const nota = crear('small', 'Categorizalos para que cuenten en su tope');
+    nota.className = 'suave';
+    li.append(fila, nota);
+    items.push(li);
+  }
+  lista.replaceChildren(...items);
 }

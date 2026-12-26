@@ -231,3 +231,52 @@ export function gastoMesYMesPrevio(gastos: Gasto[], ahora: Date): { actual: numb
     previo: totalEntre(gastos, inicioPrevio, tramo),
   };
 }
+
+export type EstadoTope = 'ok' | 'cerca' | 'pasado';
+
+export interface AvanceTope {
+  categoria: string;
+  tope: number;
+  gastado: number;
+  restante: number;
+  porcentaje: number;
+  estado: EstadoTope;
+}
+
+export interface Presupuesto { filas: AvanceTope[]; sinCategoria: number }
+
+export function avancePresupuesto(
+  gastos: Gasto[], topes: ReadonlyMap<string, number>, desde: Date, hasta: Date,
+): Presupuesto {
+  const gastado = new Map<string | null, number>();
+  for (const g of gastos) {
+    if (g.t >= desde.getTime() && g.t < hasta.getTime()) {
+      gastado.set(g.categoria, (gastado.get(g.categoria) ?? 0) + g.centavos);
+    }
+  }
+  const filas: AvanceTope[] = [];
+  for (const [categoria, tope] of topes) {
+    if (!(tope > 0)) continue;
+    const usado = gastado.get(categoria) ?? 0;
+    filas.push({
+      categoria,
+      tope: tope / 100,
+      gastado: usado / 100,
+      restante: (tope - usado) / 100,
+      porcentaje: (usado / tope) * 100,
+      estado: usado > tope ? 'pasado' : usado * 10 >= tope * 8 ? 'cerca' : 'ok',
+    });
+  }
+  filas.sort((a, b) => b.porcentaje - a.porcentaje);
+  return { filas, sinCategoria: (gastado.get(null) ?? 0) / 100 };
+}
+
+export function montoACentavos(texto: string): number | null {
+  let t = texto.replace(/[\s$]/g, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const centavos = Math.round(Number(t) * 100);
+  return centavos > 0 && Number.isSafeInteger(centavos) ? centavos : null;
+}

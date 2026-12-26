@@ -4,7 +4,7 @@ import { normalizarTipo, type Movimiento, type Tipo } from './logica';
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 2;
+const VERSION = 3;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -21,7 +21,9 @@ export function preparar(db: Database): boolean {
     categoria TEXT, tipoUsuario TEXT);
     CREATE TABLE IF NOT EXISTS config (clave TEXT PRIMARY KEY, valor TEXT);
     CREATE TABLE IF NOT EXISTS categorias (
-    id TEXT PRIMARY KEY, nombre TEXT NOT NULL, orden INTEGER NOT NULL);`);
+    id TEXT PRIMARY KEY, nombre TEXT NOT NULL, orden INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS topes (
+    categoria TEXT PRIMARY KEY, centavos INTEGER NOT NULL CHECK (centavos > 0));`);
   const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
   if (version >= VERSION) return false;
   const columnas = db.exec('PRAGMA table_info(movimientos)')[0].values.map((f) => f[1]);
@@ -116,8 +118,31 @@ export function renombrarCategoria(db: Database, id: string, nombre: string) {
   db.run('UPDATE categorias SET nombre=? WHERE id=?', [nombreLibre(db, nombre, id), id]);
 }
 
+export function listarTopes(db: Database): Map<string, number> {
+  const st = db.prepare('SELECT categoria, centavos FROM topes');
+  const topes = new Map<string, number>();
+  while (st.step()) {
+    const f = st.getAsObject() as { categoria: string; centavos: number };
+    topes.set(f.categoria, f.centavos);
+  }
+  st.free();
+  return topes;
+}
+
+export function fijarTope(db: Database, categoria: string, centavos: number | null) {
+  if (centavos === null) {
+    db.run('DELETE FROM topes WHERE categoria=?', [categoria]);
+    return;
+  }
+  if (!Number.isSafeInteger(centavos) || centavos <= 0) throw new Error('El tope tiene que ser mayor que cero.');
+  if (!listarCategorias(db).some((c) => c.id === categoria)) throw new Error('La categoría no existe.');
+  db.run('INSERT INTO topes VALUES (?,?) ON CONFLICT(categoria) DO UPDATE SET centavos=excluded.centavos',
+    [categoria, centavos]);
+}
+
 export function borrarCategoria(db: Database, id: string) {
   db.run('UPDATE movimientos SET categoria=NULL WHERE categoria=?', [id]);
+  db.run('DELETE FROM topes WHERE categoria=?', [id]);
   db.run('DELETE FROM categorias WHERE id=?', [id]);
 }
 
@@ -130,7 +155,10 @@ export function escribir(db: Database, clave: string, valor: string) {
 }
 
 export function exportar(db: Database): string {
-  return JSON.stringify({ app: 'mensualidad', version: 2, categorias: listarCategorias(db), movimientos: listar(db) });
+  const topes = [...listarTopes(db)].map(([categoria, centavos]) => ({ categoria, centavos }));
+  return JSON.stringify({
+    app: 'mensualidad', version: 3, categorias: listarCategorias(db), topes, movimientos: listar(db),
+  });
 }
 
 function aMovimiento(m: any): Movimiento {
@@ -169,5 +197,12 @@ export function importar(db: Database, texto: string): number {
   const orden = Number(db.exec('SELECT COALESCE(MAX(orden), -1) + 1 FROM categorias')[0].values[0][0]);
   categorias.forEach((c, i) =>
     db.run('INSERT OR IGNORE INTO categorias VALUES (?,?,?)', [c.id, c.nombre.slice(0, 40), orden + i]));
+  const existentes = new Set(listarCategorias(db).map((c) => c.id));
+  const topes: unknown[] = Array.isArray(copia.topes) ? copia.topes : [];
+  for (const t of topes as any[]) {
+    if (typeof t?.categoria === 'string' && existentes.has(t.categoria) && Number.isSafeInteger(t.centavos) && t.centavos > 0) {
+      db.run('INSERT OR IGNORE INTO topes VALUES (?,?)', [t.categoria, t.centavos]);
+    }
+  }
   return movs.length;
 }

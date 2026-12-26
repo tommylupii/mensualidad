@@ -11,6 +11,7 @@
   --ingreso: #248a3d;
   --gasto: #d70015;
   --barra: #257de0;
+  --aviso: #b25000;
   --pista: #7676801f;
   --seleccion: #ffffff;
 }
@@ -26,6 +27,7 @@
     --ingreso: #30d158;
     --gasto: #ff453a;
     --barra: #338ced;
+    --aviso: #ff9f0a;
     --pista: #7676803d;
     --seleccion: #636366;
   }
@@ -191,3 +193,11 @@ dialog#hoja-categoria input { text-align: left; background: var(--pista); border
 dialog#hoja-categoria .error { color: var(--gasto); min-height: 1.3em; margin: 6px 0; font-size: 15px; }
 dialog#hoja-categoria button.peligro { width: 100%; margin-top: 8px; }
 .grupo > li:not(.fila-cat) { padding: 0; }
+#cats .fila > span:first-child small { display: block; font-size: 13px; }
+dialog#hoja-categoria .etiqueta-campo { display: block; margin-top: 12px; color: var(--suave); font-size: 15px; }
+dialog#hoja-categoria .etiqueta-campo input { margin-top: 4px; color: var(--texto); }
+.fila-cat .estado-tope, .fila-cat > small { display: block; margin-top: .3rem; font-size: 13px; color: var(--suave); }
+.tope-cerca .relleno { fill: var(--aviso); }
+.tope-cerca .estado-tope { color: var(--aviso); }
+.tope-pasado .relleno { fill: var(--gasto); }
+.tope-pasado .estado-tope { color: var(--gasto); font-weight: 600; }

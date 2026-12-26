@@ -16,6 +16,7 @@ const csp: Plugin = {
 
 export default defineConfig({
   base: '/mensualidad/',
+  build: { outDir: 'docs', emptyOutDir: true },
   plugins: [
     csp,
     VitePWA({

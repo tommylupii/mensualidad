@@ -118,7 +118,7 @@ td:last-child, th:last-child { text-align: right; }
 .fichas { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
 .fichas::-webkit-scrollbar { display: none; }
 .fichas.envuelta { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
-.ficha { flex: none; border-radius: 999px; min-height: 36px; padding: 0 14px; background: var(--pista); color: var(--texto); white-space: nowrap; }
+.ficha { position: relative; flex: none; border-radius: 999px; min-height: 36px; padding: 0 14px; background: var(--pista); color: var(--texto); white-space: nowrap; }
 .ficha[aria-pressed="true"] { background: var(--boton); color: #fff; }
 .vacio { text-align: center; color: var(--suave); padding: 2rem 0; }
 .mov { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; min-height: 56px; text-align: left; color: var(--texto); }
@@ -140,9 +140,9 @@ dialog#hoja::backdrop, dialog.hoja-formulario::backdrop { background: rgba(0, 0,
 .hoja-monto { font-size: 32px; font-weight: 700; letter-spacing: -.5px; }
 dialog h3 { font-size: 13px; font-weight: 400; text-transform: uppercase; color: var(--suave); margin: 18px 0 8px; }
 .segmentos { display: flex; background: var(--pista); border-radius: 9px; padding: 2px; }
-.segmentos button { flex: 1; min-height: 32px; border-radius: 7px; color: var(--texto); padding: 0; }
+.segmentos button { position: relative; flex: 1; min-height: 32px; border-radius: 7px; color: var(--texto); padding: 0; }
 .segmentos button[aria-pressed="true"] { background: var(--seleccion); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
-button.enlace { font-size: 15px; padding: 0; min-height: 36px; }
+button.enlace { font-size: 15px; padding: 0; min-height: 44px; }
 button.secundario { background: var(--pista); color: var(--texto); margin-top: 12px; }
 dialog button.boton + button.boton { margin-top: 8px; }
 .fichas.envuelta + .boton { margin-top: 16px; }
@@ -247,3 +247,6 @@ dialog#hoja-revision .boton { margin-top: 8px; }
 .avisos { margin-top: 12px; }
 .avisos .aviso { margin-top: 0; }
 .avisos .aviso:not([hidden]) ~ .aviso:not([hidden]) { border-top: .5px solid var(--separador); }
+.ficha::after, .segmentos button::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+.selector button { font-size: 30px; line-height: 1; width: 56px; min-height: 44px; padding: 0; }
+.fichas:not(.envuelta) { padding-top: 6px; margin-top: -4px; }

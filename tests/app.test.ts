@@ -330,3 +330,65 @@ describe('montoACentavos', () => {
     }
   });
 });
+
+describe('topes del presupuesto en la base', () => {
+  it('migra una base de la versión anterior sin perder categorías ni movimientos', async () => {
+    const SQL = await initSqlJs();
+    const v2 = await nueva();
+    v2.run('DROP TABLE topes');
+    v2.run('PRAGMA user_version = 2');
+    bd.guardar(v2, [desdePago(pago(1))]);
+    bd.categorizar(v2, 'mp:1', 'ocio');
+    const restaurada = new SQL.Database(v2.export());
+    expect(bd.preparar(restaurada)).toBe(true);
+    expect(bd.listarTopes(restaurada).size).toBe(0);
+    expect(bd.listar(restaurada)[0]).toMatchObject({ id: 'mp:1', categoria: 'ocio' });
+    bd.fijarTope(restaurada, 'ocio', 250000);
+    expect(bd.preparar(new SQL.Database(restaurada.export()))).toBe(false);
+  });
+
+  it('fija, cambia y quita un tope, y rechaza los inválidos', async () => {
+    const db = await nueva();
+    bd.fijarTope(db, 'ocio', 100000);
+    bd.fijarTope(db, 'ocio', 120050);
+    expect(bd.listarTopes(db).get('ocio')).toBe(120050);
+    expect(() => bd.fijarTope(db, 'ocio', 0)).toThrow();
+    expect(() => bd.fijarTope(db, 'ocio', -5)).toThrow();
+    expect(() => bd.fijarTope(db, 'ocio', 10.5)).toThrow();
+    expect(() => bd.fijarTope(db, 'no-existe', 100)).toThrow('no existe');
+    bd.fijarTope(db, 'ocio', null);
+    expect(bd.listarTopes(db).size).toBe(0);
+  });
+
+  it('borrar una categoría borra su tope', async () => {
+    const db = await nueva();
+    const c = bd.crearCategoria(db, 'Mascotas');
+    bd.fijarTope(db, c.id, 5000);
+    bd.fijarTope(db, 'ocio', 7000);
+    bd.borrarCategoria(db, c.id);
+    expect([...bd.listarTopes(db)]).toEqual([['ocio', 7000]]);
+  });
+
+  it('exporta y restaura los topes, y acepta copias que no los traen', async () => {
+    const origen = await nueva();
+    const c = bd.crearCategoria(origen, 'Mascotas');
+    bd.fijarTope(origen, c.id, 5000);
+    bd.fijarTope(origen, 'ocio', 7000);
+    const copia = bd.exportar(origen);
+    expect(JSON.parse(copia).version).toBe(3);
+    expect(copia).not.toMatch(/token/i);
+
+    const destino = await nueva();
+    bd.importar(destino, copia);
+    expect(Object.fromEntries(bd.listarTopes(destino))).toEqual({ [c.id]: 5000, ocio: 7000 });
+
+    const sinTopes = JSON.stringify({ app: 'mensualidad', version: 2, categorias: [], movimientos: [] });
+    expect(bd.importar(await nueva(), sinTopes)).toBe(0);
+
+    const mala = JSON.stringify({ app: 'mensualidad', version: 3, movimientos: [], topes: [
+      { categoria: 'fantasma', centavos: 100 }, { categoria: 'ocio', centavos: -1 }, { categoria: 'ocio', centavos: 'x' }, null] });
+    const limpia = await nueva();
+    bd.importar(limpia, mala);
+    expect(bd.listarTopes(limpia).size).toBe(0);
+  });
+});

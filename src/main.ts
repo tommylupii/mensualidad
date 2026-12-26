@@ -11,6 +11,7 @@ import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
+import { dibujarMetas, iniciarMetas } from './vistas/metas';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
@@ -19,12 +20,13 @@ function dibujarTodo() {
   dibujarResumen();
   dibujarMovimientos();
   dibujarGraficos();
+  dibujarMetas();
   dibujarCategorias();
   repintarDetalle();
   window.scrollTo(0, y);
 }
 
-const TITULOS: Record<string, string> = { resumen: 'Resumen', movs: 'Movimientos', graf: 'Gráficos', ajustes: 'Ajustes' };
+const TITULOS: Record<string, string> = { resumen: 'Resumen', movs: 'Movimientos', graf: 'Gráficos', metas: 'Metas', ajustes: 'Ajustes' };
 
 function mostrar(vista: string) {
   for (const id of Object.keys(TITULOS)) $(`vista-${id}`).hidden = id !== vista;
@@ -52,6 +54,7 @@ async function iniciar() {
   );
   iniciarDetalle();
   iniciarAjustes();
+  iniciarMetas();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;

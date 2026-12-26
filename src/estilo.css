@@ -127,12 +127,12 @@ td:last-child, th:last-child { text-align: right; }
 .mov-monto { flex: none; font-variant-numeric: tabular-nums; }
 .mov-monto.suave { color: var(--suave); }
 
-dialog#hoja, dialog#hoja-categoria {
+dialog#hoja, dialog.hoja-formulario {
   margin: auto auto 0; width: 100%; max-width: 40rem; box-sizing: border-box; border: 0;
   border-radius: 16px 16px 0 0; background: var(--tarjeta); color: var(--texto);
   padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto;
 }
-dialog#hoja::backdrop, dialog#hoja-categoria::backdrop { background: rgba(0, 0, 0, .4); }
+dialog#hoja::backdrop, dialog.hoja-formulario::backdrop { background: rgba(0, 0, 0, .4); }
 .hoja-cabecera h2 { margin: 0; font-size: 22px; }
 .hoja-cabecera p { margin: 2px 0; }
 .hoja-monto { font-size: 32px; font-weight: 700; letter-spacing: -.5px; }
@@ -189,17 +189,48 @@ dialog#categorizar::backdrop { background: var(--fondo); }
 .titulo-con-accion button { font-size: 28px; line-height: 1; padding: 0; text-transform: none; }
 .fila-boton { width: 100%; color: var(--texto); text-align: left; }
 .fila-boton span { white-space: pre; }
-dialog#hoja-categoria h2 { margin: 0 0 12px; font-size: 22px; }
-dialog#hoja-categoria input { text-align: left; background: var(--pista); border-radius: 10px; padding: 0 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
-dialog#hoja-categoria .error { color: var(--gasto); min-height: 1.3em; margin: 6px 0; font-size: 15px; }
-dialog#hoja-categoria button.peligro { width: 100%; margin-top: 8px; }
+dialog.hoja-formulario h2 { margin: 0 0 12px; font-size: 22px; }
+dialog.hoja-formulario input { text-align: left; background: var(--pista); border-radius: 10px; padding: 0 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
+dialog.hoja-formulario .error { color: var(--gasto); min-height: 1.3em; margin: 6px 0; font-size: 15px; }
+dialog.hoja-formulario button.peligro { width: 100%; margin-top: 8px; }
 .grupo > li:not(.fila-cat) { padding: 0; }
 #cats .fila > span:first-child small { display: block; font-size: 13px; }
-dialog#hoja-categoria .etiqueta-campo { display: block; margin-top: 12px; color: var(--suave); font-size: 15px; }
-dialog#hoja-categoria .etiqueta-campo input { margin-top: 4px; color: var(--texto); }
+dialog.hoja-formulario .etiqueta-campo { display: block; margin-top: 12px; color: var(--suave); font-size: 15px; }
+dialog.hoja-formulario .etiqueta-campo input { margin-top: 4px; color: var(--texto); }
 .fila-cat .estado-tope, .fila-cat > small { display: block; margin-top: .3rem; font-size: 13px; color: var(--suave); }
 .tope-cerca .relleno { fill: var(--aviso); }
 .tope-cerca .estado-tope { color: var(--aviso); }
 .tope-pasado .relleno { fill: var(--gasto); }
 .tope-pasado .estado-tope { color: var(--gasto); font-weight: 600; }
 .pista-presupuesto { display: block; width: 100%; margin: 12px 0 0; padding: 0 4px; background: none; border: 0; color: var(--suave); font: inherit; font-size: 13px; text-align: left; }
+.meta { padding: 12px 16px; margin: 0 0 12px; }
+.meta-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 0; padding: 0; color: var(--texto); text-align: left; font-size: 17px; }
+.meta-estado { font-size: 13px; font-weight: 600; color: var(--suave); }
+.meta-montos { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.meta svg { display: block; width: 100%; height: 8px; margin-top: .5rem; stroke: none; }
+.meta .pista { fill: var(--pista); }
+.meta .relleno { fill: var(--barra); }
+.meta-nota { margin: 8px 0 0; font-size: 13px; color: var(--suave); }
+.meta-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.meta-cuota { display: flex; flex-direction: column; min-width: 0; }
+.meta-cuota small, .meta > small { font-size: 13px; }
+.meta-pie .boton { width: auto; flex: none; padding: 0 18px; }
+.meta > small { display: block; margin-top: 6px; }
+.meta .enlace { display: block; margin-top: 2px; }
+.meta-atrasada .relleno { fill: var(--aviso); }
+.meta-atrasada .meta-estado { color: var(--aviso); }
+.meta-vencida .relleno { fill: var(--gasto); }
+.meta-vencida .meta-estado { color: var(--gasto); }
+.meta-cumplida .relleno { fill: var(--ingreso); }
+.meta-cumplida .meta-estado { color: var(--ingreso); }
+.calculo { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--pista); font-size: 15px; }
+.cuota-elegida { font-weight: 700; }
+.cuota-otra { color: var(--suave); }
+dialog.hoja-formulario .segmentos { margin-bottom: 4px; }
+dialog.hoja-formulario ul.grupo { margin: 0 0 8px; }
+dialog.hoja-formulario ul.grupo .fila { justify-content: space-between; }
+dialog.hoja-formulario ul.grupo .fila span { white-space: nowrap; }
+dialog.hoja-formulario input[type="date"] { min-height: 44px; }
+.meta-cuota { align-items: flex-start; text-align: left; }
+dialog.hoja-formulario ul.grupo .fila span:first-child { flex: 1; }
+dialog.hoja-formulario ul button.peligro { width: auto; margin-top: 0; }

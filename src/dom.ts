@@ -37,3 +37,5 @@ export const plataCorta = (n: number, moneda: string) => {
   try { return n.toLocaleString('es-AR', { style: 'currency', currency: moneda, maximumFractionDigits: 0 }); }
   catch { return `${moneda} ${Math.round(n)}`; }
 };
+
+export const plataAuto = (n: number, moneda: string) => (Math.abs(n) >= 100 || Number.isInteger(n) ? plataCorta(n, moneda) : plata(n, moneda));

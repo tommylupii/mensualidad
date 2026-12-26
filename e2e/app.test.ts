@@ -336,6 +336,135 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  const fechaTexto = (dias: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + dias);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const llenarMeta = async (p: Page, nombre: string, monto: string, fin: string, inflacion = '') => {
+    await p.type('#hoja-meta label:nth-of-type(1) input', nombre);
+    await p.type('#hoja-meta label:nth-of-type(2) input', monto);
+    await p.$eval('#hoja-meta input[type="date"]', (i, v) => { (i as HTMLInputElement).value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, fin);
+    if (inflacion) await p.type('#hoja-meta label:nth-of-type(4) input', inflacion);
+  };
+  const aportar = async (p: Page, monto: string) => {
+    await p.type('#hoja-aporte label:nth-of-type(1) input', monto);
+    await p.keyboard.press('Enter');
+  };
+
+  it('metas: crea una meta con el calculador, suma y quita aportes y llega a cumplida', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      expect(await visible(p, '#metas-vacio')).toBe(true);
+
+      await p.click('#nueva-meta');
+      await p.$eval('#hoja-meta form', (f) => (f as HTMLFormElement).requestSubmit());
+      expect(await texto(p, '#hoja-meta .error')).toContain('monto');
+      await llenarMeta(p, 'Viaje', '1000', fechaTexto(-3));
+      expect(await texto(p, '#hoja-meta .calculo')).toContain('Completá');
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-meta .error')).toContain('posterior');
+
+      await p.$eval('#hoja-meta input[type="date"]', (i, v) => { (i as HTMLInputElement).value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, fechaTexto(1));
+      const calculo = await texto(p, '#hoja-meta .calculo');
+      expect(calculo).toContain('por día');
+      expect(calculo).toContain('por semana');
+      expect(calculo).toContain('por mes');
+      expect(calculo).toContain('1.000');
+      await p.keyboard.press('Enter');
+
+      expect(await visible(p, '#metas-vacio')).toBe(false);
+      const tarjeta = () => texto(p, '#metas');
+      expect(await tarjeta()).toContain('Viaje');
+      expect(await tarjeta()).toContain('Al día');
+      expect(await tarjeta()).toContain('falta 1 día');
+      expect(await tarjeta()).toContain('Ahorrá $\u00a01.000 por mes');
+
+      await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
+      await p.$eval('#hoja-aporte form', (f) => (f as HTMLFormElement).requestSubmit());
+      expect(await texto(p, '#hoja-aporte .error')).toContain('monto');
+      await aportar(p, '400');
+      expect(await texto(p, '#hoja-aporte')).toContain('$\u00a0400');
+      await p.$eval('#hoja-aporte .boton.secundario', (b) => (b as HTMLElement).click());
+      expect(await tarjeta()).toContain('Ahorrá $\u00a0600 por mes');
+
+      await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
+      await aportar(p, '600');
+      await p.$eval('#hoja-aporte .boton.secundario', (b) => (b as HTMLElement).click());
+      expect(await tarjeta()).toContain('Cumplida');
+      expect(await tarjeta()).toContain('¡Meta cumplida!');
+      expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(0);
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'metas');
+      expect(await tarjeta()).toContain('Cumplida');
+
+      await p.$eval('#metas .enlace', (b) => (b as HTMLElement).click());
+      await tocar(p, '#hoja-aporte', 'Quitar');
+      await p.$eval('#hoja-aporte .boton.secundario', (b) => (b as HTMLElement).click());
+      expect(await tarjeta()).toContain('Al día');
+      expect(await tarjeta()).toContain('Ahorrá');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('metas: con inflación el objetivo se ajusta y la edición permite borrar con doble toque', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      await p.click('#nueva-meta');
+      await llenarMeta(p, 'Notebook', '800000', fechaTexto(90), '2,5');
+      expect(await texto(p, '#hoja-meta .calculo')).toMatch(/Para llegar a \$\u00a0(8[5-9]\d|9\d\d)\.\d{3}/);
+      await p.$$eval('#hoja-meta .segmentos button', (b) => (b[1] as HTMLElement).click());
+      expect(await p.$eval('#hoja-meta .cuota-elegida', (e) => e.textContent)).toContain('por semana');
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#metas')).toContain('Ajustada por una inflación de 2,5% mensual');
+      expect(await texto(p, '#metas')).toContain('por semana');
+
+      await p.$eval('#metas .meta-cabecera', (b) => (b as HTMLElement).click());
+      await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
+      expect(await visible(p, '#hoja-meta')).toBe(true);
+      expect(await texto(p, '#hoja-meta button.peligro')).toContain('Tocá de nuevo');
+      await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
+      expect(await visible(p, '#metas-vacio')).toBe(true);
+    } finally { await cerrar(); }
+  });
+
+  it('metas: una meta vencida se restaura desde una copia y se reactiva al extender el plazo', async () => {
+    const { p, cerrar } = await abrir();
+    const archivo = join(carpeta, 'copia-con-metas.json');
+    writeFileSync(archivo, JSON.stringify({
+      app: 'mensualidad', version: 4, movimientos: [],
+      metas: [{ id: 'mv', nombre: 'Curso', centavos: 50000, inicio: '2026-01-01', fin: '2026-06-01', frecuencia: 'mes', inflacion: null }],
+      aportes: [{ id: 'av', meta: 'mv', fecha: '2026-02-01', centavos: 10000 }],
+    }));
+    try {
+      await p.goto(url);
+      await estado(p, 'Cargá tu token');
+      await ir(p, 'ajustes');
+      await (await p.$('#importar'))!.uploadFile(archivo);
+      await estado(p, 'Copia restaurada');
+      await ir(p, 'metas');
+      const tarjeta = () => texto(p, '#metas');
+      expect(await tarjeta()).toContain('Vencida');
+      expect(await tarjeta()).toContain('Venció el');
+      expect(await tarjeta()).toContain('Editala');
+      expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(0);
+
+      await p.$eval('#metas .meta-cabecera', (b) => (b as HTMLElement).click());
+      await p.$eval('#hoja-meta input[type="date"]', (i, v) => { (i as HTMLInputElement).value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, fechaTexto(60));
+      expect(await texto(p, '#hoja-meta .calculo')).toContain('por mes');
+      await p.keyboard.press('Enter');
+      expect(await tarjeta()).not.toContain('Vencida');
+      expect(await tarjeta()).toContain('Atrasada');
+      expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(1);
+    } finally { await cerrar(); }
+  });
+
   it('restaura los topes de una copia nueva', async () => {
     const { p, cerrar } = await abrir();
     const archivo = join(carpeta, 'copia-con-topes.json');

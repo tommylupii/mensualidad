@@ -257,3 +257,12 @@ dialog#hoja-revision .boton { margin-top: 8px; }
 .meta-al_dia .meta-estado { color: var(--ingreso); }
 .meta-al_dia .meta-pie .boton, .meta-cumplida .meta-pie .boton { background: var(--tinte); color: var(--tinte-texto); }
 .fichas:not(.envuelta) { padding-top: 6px; margin-top: -4px; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+@keyframes subir { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+dialog#hoja[open], dialog.hoja-formulario[open] { animation: subir .22s ease-out; }
+dialog#categorizar[open] { animation: aparecer .18s ease-out; }
+dialog[open]::backdrop { animation: aparecer .2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog[open]::backdrop { animation: none !important; }
+}

@@ -238,3 +238,7 @@ dialog.hoja-formulario ul button.peligro { width: auto; margin-top: 0; }
 .meta-pie .boton { width: 100%; }
 .meta-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 2px; }
 .meta-acciones .enlace { display: inline-block; margin: 0; }
+dialog#hoja-revision .boton { margin-top: 8px; }
+.revision-cerrar { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; background: var(--pista); color: var(--texto); font-size: 26px; line-height: 1; padding: 0; }
+.revision-cuenta { margin: 0 0 4px; }
+.revision-no { display: block; width: 100%; margin-top: 16px; font-size: 14px; color: var(--suave); text-align: center; }

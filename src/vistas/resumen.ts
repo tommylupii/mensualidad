@@ -7,6 +7,7 @@ import {
 } from '../logica';
 import { abrirDetalle } from './detalle';
 import { candidatosAhora } from './detalle-aporte';
+import { abrirRevision } from './revision';
 import { filaMovimiento } from './fila';
 import { dibujarPresupuesto } from './presupuesto';
 
@@ -14,10 +15,7 @@ export function iniciarResumen(alCategorizar: () => void, alVerTodos: () => void
   $('resumen-categorizar').onclick = alCategorizar;
   $('resumen-ver-todos').onclick = alVerTodos;
   $('resumen-presupuesto-pista').onclick = () => app.irA('ajustes');
-  $('resumen-revisar').onclick = () => {
-    const primero = candidatosAhora()[0];
-    if (primero) abrirDetalle(primero.movimiento.id, true);
-  };
+  $('resumen-revisar').onclick = abrirRevision;
 }
 
 export function dibujarResumen() {

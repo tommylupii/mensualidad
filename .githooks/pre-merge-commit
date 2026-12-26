@@ -4,5 +4,6 @@ cd "$(git rev-parse --show-toplevel)"
 echo "Verificando tipos y tests antes de unir..."
 npm run --silent verificar
 if [ "$(git symbolic-ref --short HEAD)" = "main" ]; then
+  bash scripts/exigir-respaldo.sh
   npm run --silent verificar:docs
 fi

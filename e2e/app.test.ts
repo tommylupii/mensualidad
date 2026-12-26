@@ -93,6 +93,8 @@ suite('app en el navegador', () => {
     }));
     await p.reload();
   };
+  const visible = (p: Page, selector: string) =>
+    p.$eval(selector, (e) => getComputedStyle(e).display !== 'none' && !e.parentElement?.closest('[hidden]'));
   const texto = (p: Page, selector: string) => p.$eval(selector, (e) => e.textContent ?? '');
   const tocar = (p: Page, contenedor: string, rotulo: string) =>
     p.$$eval(`${contenedor} button`, (bs, t) => (bs.find((b) => b.textContent!.trim().startsWith(t)) as HTMLElement).click(), rotulo);
@@ -111,6 +113,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'resumen');
       expect(await texto(p, '#resumen-pendientes-texto')).toBe(`Tenés ${GASTOS_PENDIENTES} gastos sin categoría`);
+      expect(await visible(p, '#resumen-pendientes')).toBe(true);
       expect(await texto(p, '#resumen-ingresos')).toContain('450.000');
       expect(await p.$('#lista img, #resumen-ultimos img')).toBeNull();
       expect(problemas).toEqual([]);
@@ -243,7 +246,8 @@ suite('app en el navegador', () => {
     try {
       await conectar(p);
       await ir(p, 'resumen');
-      expect(await p.$eval('#resumen-presupuesto', (e) => (e as HTMLElement).hidden)).toBe(true);
+      expect(await visible(p, '#resumen-presupuesto')).toBe(false);
+      expect(await visible(p, '#resumen-presupuesto-titulo')).toBe(false);
 
       await ir(p, 'movs');
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
@@ -338,6 +342,8 @@ suite('app en el navegador', () => {
       await (await p.$('#importar'))!.uploadFile(archivo);
       await estado(p, 'Copia restaurada');
       expect(await p.$$eval('#cats small', (s) => s.map((x) => x.textContent))).toEqual([expect.stringContaining('1.234')]);
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-pendientes')).toBe(false);
     } finally { await cerrar(); }
   });
 });

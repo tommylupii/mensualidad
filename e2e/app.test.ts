@@ -56,7 +56,7 @@ suite('app en el navegador', () => {
     rmSync(carpeta, { recursive: true, force: true });
   });
 
-  async function abrir() {
+  async function abrir(extras: object[] = []) {
     const contexto = await navegador.createBrowserContext();
     const p = await contexto.newPage();
     await p.setViewport({ width: 390, height: 844 });
@@ -70,7 +70,7 @@ suite('app en el navegador', () => {
       if (!r.url().startsWith('https://api.mercadopago.com')) return void r.continue();
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' };
       if (r.method() === 'OPTIONS') return void r.respond({ status: 200, headers: cors });
-      void r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ paging: { total: PAGOS.length }, results: PAGOS }) });
+      void r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ paging: { total: PAGOS.length + extras.length }, results: [...PAGOS, ...extras] }) });
     });
     return { p, problemas, cerrar: () => contexto.close() };
   }
@@ -489,6 +489,100 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#hoja-meta button.peligro')).toContain('Tocá de nuevo');
       await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
       expect(await visible(p, '#metas-vacio')).toBe(true);
+    } finally { await cerrar(); }
+  });
+
+  const RESERVA = pago(15, 0, { description: 'Reserva viaje', operation_type: 'account_fund', payer_id: 111, collector_id: 111, transaction_amount: 1000 });
+  const crearMetaViaje = async (p: Page, monto: string) => {
+    await ir(p, 'metas');
+    await p.click('#nueva-meta');
+    await llenarMeta(p, 'Viaje', monto, fechaTexto(1));
+    await p.keyboard.press('Enter');
+  };
+  const abrirMovimiento = (p: Page, rotulo: string) =>
+    p.$$eval('#lista .mov', (bs, t) => (bs.find((b) => b.textContent!.includes(t)) as HTMLElement).click(), rotulo);
+
+  it('traspasos: avisa en Resumen, sugiere la meta que coincide, la vincula y se puede deshacer', async () => {
+    const { p, problemas, cerrar } = await abrir([RESERVA]);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+
+      await crearMetaViaje(p, '1000');
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(true);
+      expect(await texto(p, '#resumen-aportes-texto')).toContain('1 traspaso');
+
+      await p.click('#resumen-revisar');
+      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
+      expect(await texto(p, '#hoja')).toContain('Viaje · coincide');
+      await tocar(p, '#hoja', 'Viaje');
+      expect(await visible(p, '#hoja')).toBe(false);
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+
+      await ir(p, 'metas');
+      expect(await texto(p, '#metas')).toContain('Cumplida');
+      await tocar(p, '#metas', 'Ver aportes');
+      expect(await texto(p, '#hoja-aporte')).toContain('de un traspaso');
+      await p.keyboard.press('Escape');
+
+      await recargar(p);
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Reserva viaje');
+      expect(await texto(p, '#hoja')).toContain('Registrado como aporte a Viaje');
+      await tocar(p, '#hoja', 'Quitar de la meta');
+      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
+      await p.keyboard.press('Escape');
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('traspasos: "No es un aporte" no vuelve a preguntar, ni después de recargar, hasta volver a preguntar', async () => {
+    const { p, cerrar } = await abrir([RESERVA]);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      await ir(p, 'resumen');
+      await p.click('#resumen-revisar');
+      await tocar(p, '#hoja', 'No es un aporte');
+      expect(await visible(p, '#hoja')).toBe(false);
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+
+      await recargar(p);
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Reserva viaje');
+      expect(await texto(p, '#hoja')).toContain('Marcaste este traspaso como no aporte');
+      await tocar(p, '#hoja', 'Volver a preguntar');
+      await p.keyboard.press('Escape');
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(true);
+    } finally { await cerrar(); }
+  });
+
+  it('traspasos: un monto distinto no se sugiere, pero se puede marcar a mano como aporte', async () => {
+    const { p, cerrar } = await abrir([RESERVA]);
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '5000');
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-aportes')).toBe(false);
+
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Reserva viaje');
+      expect(await texto(p, '#hoja')).toContain('Si fue un aporte, elegí a qué meta');
+      expect(await texto(p, '#hoja')).not.toContain('coincide');
+      expect(await texto(p, '#hoja')).not.toContain('No es un aporte');
+      await tocar(p, '#hoja', 'Viaje');
+      expect(await texto(p, '#hoja')).toContain('Registrado como aporte a Viaje');
+      await p.keyboard.press('Escape');
+      await ir(p, 'metas');
+      expect(await texto(p, '#metas')).toContain('$\u00a01.000 de $\u00a05.000');
     } finally { await cerrar(); }
   });
 

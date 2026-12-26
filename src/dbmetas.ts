@@ -65,30 +65,62 @@ export function borrarMeta(db: Database, id: string) {
 }
 
 export function listarAportes(db: Database): Aporte[] {
-  const st = db.prepare('SELECT id, meta, fecha, centavos FROM aportes');
+  const st = db.prepare('SELECT id, meta, fecha, centavos, movimiento FROM aportes');
   const filas: Aporte[] = [];
   while (st.step()) {
     const f = st.getAsObject();
-    filas.push({ id: String(f.id), meta: String(f.meta), fecha: String(f.fecha), centavos: Number(f.centavos) });
+    filas.push({
+      id: String(f.id), meta: String(f.meta), fecha: String(f.fecha), centavos: Number(f.centavos),
+      movimiento: f.movimiento === null ? null : String(f.movimiento),
+    });
   }
   st.free();
   return filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
 }
 
-export function registrarAporte(db: Database, meta: string, centavos: number, fecha: string): Aporte {
+const YA_VINCULADO = 'Ese movimiento ya está registrado como aporte.';
+
+export function registrarAporte(
+  db: Database, meta: string, centavos: number, fecha: string, movimiento: string | null = null,
+): Aporte {
   if (!listarMetas(db).some((m) => m.id === meta)) throw new Error('La meta no existe.');
   if (!Number.isSafeInteger(centavos) || centavos <= 0) throw new Error('El aporte tiene que ser mayor que cero.');
   if (!parseFecha(fecha)) throw new Error('La fecha del aporte no es válida.');
-  const aporte: Aporte = { id: nuevoId('a'), meta, fecha, centavos };
-  db.run('INSERT INTO aportes VALUES (?,?,?,?)', [aporte.id, meta, fecha, centavos]);
+  if (movimiento !== null && listarAportes(db).some((a) => a.movimiento === movimiento)) throw new Error(YA_VINCULADO);
+  const aporte: Aporte = { id: nuevoId('a'), meta, fecha, centavos, movimiento };
+  db.run('INSERT INTO aportes (id, meta, fecha, centavos, movimiento) VALUES (?,?,?,?,?)',
+    [aporte.id, meta, fecha, centavos, movimiento]);
   return aporte;
+}
+
+export function vincularAporte(db: Database, aporte: string, movimiento: string) {
+  const todos = listarAportes(db);
+  if (todos.some((a) => a.movimiento === movimiento)) throw new Error(YA_VINCULADO);
+  if (!todos.some((a) => a.id === aporte && a.movimiento === null)) throw new Error('El aporte no existe o ya está vinculado.');
+  db.run('UPDATE aportes SET movimiento=? WHERE id=?', [movimiento, aporte]);
+}
+
+export function listarDescartes(db: Database): Set<string> {
+  const st = db.prepare('SELECT movimiento FROM descartes');
+  const ids = new Set<string>();
+  while (st.step()) ids.add(String(st.getAsObject().movimiento));
+  st.free();
+  return ids;
+}
+
+export function descartarMovimiento(db: Database, movimiento: string) {
+  db.run('INSERT OR IGNORE INTO descartes VALUES (?)', [movimiento]);
+}
+
+export function reconsiderarMovimiento(db: Database, movimiento: string) {
+  db.run('DELETE FROM descartes WHERE movimiento=?', [movimiento]);
 }
 
 export function borrarAporte(db: Database, id: string) {
   db.run('DELETE FROM aportes WHERE id=?', [id]);
 }
 
-export function restaurarMetas(db: Database, metas: unknown, aportes: unknown) {
+export function restaurarMetas(db: Database, metas: unknown, aportes: unknown, descartes: unknown) {
   const existentes = new Set(listarMetas(db).map((m) => m.id));
   for (const m of (Array.isArray(metas) ? metas : []) as any[]) {
     const inicio = typeof m?.inicio === 'string' ? parseFecha(m.inicio) : null;
@@ -104,9 +136,16 @@ export function restaurarMetas(db: Database, metas: unknown, aportes: unknown) {
       continue;
     }
   }
+  const vinculados = new Set(listarAportes(db).flatMap((a) => (a.movimiento ? [a.movimiento] : [])));
   for (const a of (Array.isArray(aportes) ? aportes : []) as any[]) {
     if (typeof a?.id !== 'string' || !existentes.has(a.meta) || typeof a.fecha !== 'string' || !parseFecha(a.fecha)
       || !Number.isSafeInteger(a.centavos) || a.centavos <= 0) continue;
-    db.run('INSERT OR IGNORE INTO aportes VALUES (?,?,?,?)', [a.id, a.meta, a.fecha, a.centavos]);
+    const libre = typeof a.movimiento === 'string' && !vinculados.has(a.movimiento);
+    if (libre) vinculados.add(a.movimiento);
+    db.run('INSERT OR IGNORE INTO aportes (id, meta, fecha, centavos, movimiento) VALUES (?,?,?,?,?)',
+      [a.id, a.meta, a.fecha, a.centavos, libre ? a.movimiento : null]);
+  }
+  for (const id of (Array.isArray(descartes) ? descartes : []) as unknown[]) {
+    if (typeof id === 'string') descartarMovimiento(db, id);
   }
 }

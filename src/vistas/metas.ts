@@ -295,7 +295,7 @@ function pintarAportes() {
       quitar.className = 'enlace peligro';
       quitar.setAttribute('aria-label', `Quitar el aporte de ${pesos(a.centavos)} del ${fechaCorta(a.fecha)}`);
       quitar.onclick = () => { dm.borrarAporte(app.db, a.id); guardado(); pintarAportes(); };
-      fila.append(crear('span', fechaCorta(a.fecha)), crear('span', pesos(a.centavos)), quitar);
+      fila.append(crear('span', a.movimiento ? `${fechaCorta(a.fecha)} · de un traspaso` : fechaCorta(a.fecha)), crear('span', pesos(a.centavos)), quitar);
       filas.append(fila);
     }
     partes.push(filas);

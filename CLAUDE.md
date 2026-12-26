@@ -31,4 +31,5 @@ PWA personal para llevar el registro de gastos e ingresos desde Mercado Pago. Lo
 - `npm test`: tests
 - `npm run build`: compila en `docs/`
 - `npm run dev`: servidor de desarrollo
+- `npm run telefono`: servidor de desarrollo visible desde el teléfono, en la misma red Wi-Fi, para ver los cambios sin publicar
 - `node probar_sync.mjs`: prueba la sincronización con el token real, sin guardar nada

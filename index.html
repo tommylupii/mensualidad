@@ -86,14 +86,11 @@
   </main>
 
   <main id="vista-ajustes" hidden>
-    <h2 class="titulo-grupo">Categorías</h2>
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Categorías</span>
+      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
+    </h2>
     <ul id="cats" class="grupo"></ul>
-    <form id="nueva-cat" class="grupo">
-      <div class="fila">
-        <input id="nombre-cat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría">
-        <button disabled>Agregar</button>
-      </div>
-    </form>
 
     <h2 class="titulo-grupo">Datos</h2>
     <div class="grupo">
@@ -115,6 +112,7 @@
     </div>
   </main>
 
+  <dialog id="hoja-categoria" aria-label="Categoría"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
 

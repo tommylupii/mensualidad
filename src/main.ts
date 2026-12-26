@@ -7,7 +7,7 @@ import * as bd from './db';
 import { $ } from './dom';
 import { usuarioDesdeToken } from './logica';
 import { sincronizar } from './sincronizar';
-import { dibujarCategorias } from './vistas/ajustes';
+import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
@@ -51,6 +51,7 @@ async function iniciar() {
     () => mostrar('movs'),
   );
   iniciarDetalle();
+  iniciarAjustes();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;
@@ -70,16 +71,6 @@ async function iniciar() {
     await persistir().catch(error);
     app.refrescar();
     await sincronizar();
-  };
-  $('nueva-cat').onsubmit = (ev) => {
-    ev.preventDefault();
-    const campo = $<HTMLInputElement>('nombre-cat');
-    try {
-      bd.crearCategoria(app.db, campo.value);
-    } catch (e) { return error(e); }
-    campo.value = '';
-    void persistir().catch(error);
-    app.refrescar();
   };
   $('olvidar').onclick = async () => {
     bd.escribir(app.db, 'token', '');

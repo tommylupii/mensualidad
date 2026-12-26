@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "verificar:docs": "bash scripts/verificar-docs.sh"
+    "verificar": "tsc --noEmit && vitest run",
+    "verificar:docs": "bash scripts/verificar-docs.sh",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "sql.js": "^1.17.0"

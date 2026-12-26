@@ -502,6 +502,22 @@ suite('app en el navegador', () => {
   const abrirMovimiento = (p: Page, rotulo: string) =>
     p.$$eval('#lista .mov', (bs, t) => (bs.find((b) => b.textContent!.includes(t)) as HTMLElement).click(), rotulo);
 
+  it('el mensaje de estado se borra al cambiar de pestaña y solo, pasado un rato', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      expect(await texto(p, '#estado')).toContain('Sincronizado');
+      await ir(p, 'movs');
+      expect(await texto(p, '#estado')).toBe('');
+
+      await ir(p, 'metas');
+      await crearMetaViaje(p, '1000');
+      await tocar(p, '#metas', 'Aporté');
+      expect(await texto(p, '#estado')).toContain('Aporte de');
+      await p.waitForFunction(() => document.querySelector('#estado')!.textContent === '', { timeout: 12_000 });
+    } finally { await cerrar(); }
+  });
+
   it('los movimientos muestran la hora, y el detalle la fecha completa con hora', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

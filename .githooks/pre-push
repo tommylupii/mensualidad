@@ -11,7 +11,11 @@ if [ "$subir_main" = "1" ]; then
   echo "Se publica main: verificando que docs esté al día..."
   npm run --silent verificar:docs
 fi
-if ls /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser >/dev/null 2>&1 || [ -n "${CHROME_PATH:-}" ]; then
+hay_chrome=0
+for ruta in "${CHROME_PATH:-}" /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser; do
+  if [ -n "$ruta" ] && [ -x "$ruta" ]; then hay_chrome=1; fi
+done
+if [ "$hay_chrome" = "1" ]; then
   echo "Corriendo las pruebas en el navegador..."
   npm run --silent test:e2e
 else

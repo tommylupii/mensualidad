@@ -5,10 +5,10 @@ import { cargarArchivo } from './almacen';
 import { app, error, estado, persistir } from './contexto';
 import * as bd from './db';
 import { $ } from './dom';
-import { inicioPeriodo, sumarPeriodo, usuarioDesdeToken, type Periodo } from './logica';
+import { usuarioDesdeToken } from './logica';
 import { sincronizar } from './sincronizar';
 import { dibujarCategorias } from './vistas/ajustes';
-import { dibujarGraficos, grafico } from './vistas/graficos';
+import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 
@@ -46,14 +46,7 @@ async function iniciar() {
   iniciarDetalle();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;
-  $('periodo').onchange = () => {
-    grafico.periodo = $<HTMLSelectElement>('periodo').value as Periodo;
-    grafico.inicio = inicioPeriodo(grafico.periodo, new Date());
-    dibujarGraficos();
-  };
-  $('anterior').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, -1); dibujarGraficos(); };
-  $('siguiente').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, 1); dibujarGraficos(); };
-  $('moneda').onchange = () => { grafico.moneda = $<HTMLSelectElement>('moneda').value; dibujarGraficos(); };
+  iniciarGraficos();
   $('sincronizar').onclick = sincronizar;
   $('config').onsubmit = async (ev) => {
     ev.preventDefault();

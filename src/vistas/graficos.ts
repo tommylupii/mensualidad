@@ -1,6 +1,6 @@
 import { app } from '../contexto';
 import * as bd from '../db';
-import { $, crear, fechaLarga, plata, svg } from '../dom';
+import { $, crear, fechaLarga, nombreMes, plata, svg } from '../dom';
 import {
   barras, gastosDe, inicioPeriodo, monedasDeGastos, porCategoria, sumarPeriodo, totalEntre,
   type Barra, type Periodo,
@@ -84,17 +84,21 @@ export function dibujarGraficos() {
   const nombres = new Map(bd.listarCategorias(app.db).map((c) => [c.id, c.nombre]));
 
   $('grafico-tiempo').dataset.periodo = periodo;
+  document.querySelectorAll<HTMLButtonElement>('#periodos button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.periodo === periodo));
+  });
   $('rotulo').textContent = periodo === 'anio' ? String(inicio.getFullYear())
-    : periodo === 'mes' ? fechaLarga(inicio, { month: 'long', year: 'numeric' })
+    : periodo === 'mes' ? nombreMes(inicio)
     : `${fechaLarga(inicio, { day: 'numeric', month: 'short' })} – ${fechaLarga(new Date(fin.getTime() - 1), { day: 'numeric', month: 'short' })}`;
   $<HTMLButtonElement>('siguiente').disabled = fin.getTime() > Date.now();
 
   const total = totalEntre(gastos, inicio, fin);
   const previo = totalEntre(gastos, anterior, inicio);
-  const comparacion = previo === 0 ? 'sin gastos en el período anterior'
-    : total === previo ? 'igual que el período anterior'
+  const comparacion = previo === 0 ? 'Sin gastos en el período anterior'
+    : total === previo ? 'Igual que el período anterior'
     : `${Math.round(Math.abs(total - previo) / previo * 100)}% ${total > previo ? 'más' : 'menos'} que el período anterior (${plata(previo, moneda)})`;
-  $('resumen-graf').textContent = `Gastos: ${plata(total, moneda)} · ${comparacion}`;
+  $('total-graf').textContent = plata(total, moneda);
+  $('comparacion-graf').textContent = comparacion;
 
   const serie = barras(gastos, periodo, inicio);
   dibujarBarras(serie, moneda);
@@ -116,7 +120,7 @@ export function dibujarGraficos() {
     li.append(fila, barra);
     return li;
   }));
-  if (!cats.length) $('categorias-graf').replaceChildren(crear('li', 'Sin gastos en este período.'));
+  if (!cats.length) $('categorias-graf').replaceChildren(Object.assign(crear('li', 'Sin gastos en este período.'), { className: 'vacio' }));
 
   const tabla = $('tabla');
   const filas = cats.map((c) => [nombreCategoria(c.categoria, nombres), plata(c.total, moneda)]);
@@ -133,3 +137,16 @@ export function dibujarGraficos() {
   );
 }
 
+
+export function iniciarGraficos() {
+  document.querySelectorAll<HTMLButtonElement>('#periodos button').forEach((b) => {
+    b.onclick = () => {
+      grafico.periodo = b.dataset.periodo as Periodo;
+      grafico.inicio = inicioPeriodo(grafico.periodo, new Date());
+      dibujarGraficos();
+    };
+  });
+  $('anterior').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, -1); dibujarGraficos(); };
+  $('siguiente').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, 1); dibujarGraficos(); };
+  $('moneda').onchange = () => { grafico.moneda = $<HTMLSelectElement>('moneda').value; dibujarGraficos(); };
+}

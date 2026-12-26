@@ -89,8 +89,9 @@ li small { color: var(--suave); }
 #grafico-tiempo .barra.sel { fill: var(--texto); }
 #grafico-tiempo .eje { stroke: var(--separador); stroke-width: 1; }
 #grafico-tiempo text { fill: var(--suave); font-size: 9px; }
-#detalle-barra { min-height: 1.4em; margin: .2rem 0 1rem; }
-.fila-cat svg { display: block; width: 100%; height: 8px; margin-top: .25rem; stroke: none; }
+#detalle-barra { min-height: 1.4em; margin: .2rem 0 0; font-size: 15px; }
+.fila-cat { padding: .6rem 1rem; }
+.fila-cat svg { display: block; width: 100%; height: 8px; margin-top: .4rem; stroke: none; }
 .fila-cat .pista { fill: var(--pista); }
 .fila-cat .relleno { fill: var(--barra); }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -136,3 +137,13 @@ button.enlace { font-size: 15px; padding: 0; min-height: 36px; }
 button.secundario { background: var(--pista); color: var(--texto); margin-top: 12px; }
 dialog button.boton + button.boton { margin-top: 8px; }
 .fichas.envuelta + .boton { margin-top: 16px; }
+
+#periodos { margin-bottom: 8px; }
+#vista-graf select#moneda { margin-bottom: 8px; }
+.tarjeta-grafico { padding: 14px 16px; }
+.tarjeta-grafico p { margin: 0; }
+.total { font-size: 32px; font-weight: 700; letter-spacing: -.5px; }
+.tarjeta-grafico #grafico-tiempo { margin-top: 12px; }
+.tabla-detalle { padding: 0 16px 8px; }
+.tabla-detalle summary { min-height: 44px; display: flex; align-items: center; color: var(--acento); }
+.tarjeta { background: var(--tarjeta); border-radius: 12px; margin: 0 0 8px; overflow: hidden; }

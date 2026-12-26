@@ -33,23 +33,27 @@
   </main>
 
   <main id="vista-graf" hidden>
-    <p class="controles">
-      <select id="periodo" aria-label="Período">
-        <option value="semana">Semana</option>
-        <option value="mes" selected>Mes</option>
-        <option value="anio">Año</option>
-      </select>
+    <div id="periodos" class="segmentos" role="group" aria-label="Período">
+      <button data-periodo="semana">Semana</button>
+      <button data-periodo="mes">Mes</button>
+      <button data-periodo="anio">Año</button>
+    </div>
+    <div class="selector">
       <button id="anterior" aria-label="Período anterior">‹</button>
       <strong id="rotulo"></strong>
       <button id="siguiente" aria-label="Período siguiente">›</button>
-      <select id="moneda" aria-label="Moneda"></select>
-    </p>
-    <p id="resumen-graf"></p>
-    <svg id="grafico-tiempo" role="img" viewBox="0 0 320 150"></svg>
-    <p id="detalle-barra" aria-live="polite"></p>
-    <h2>Gastos por categoría</h2>
-    <ul id="categorias-graf"></ul>
-    <details>
+    </div>
+    <select id="moneda" aria-label="Moneda" hidden></select>
+    <section class="tarjeta tarjeta-grafico">
+      <small class="suave">Gastos</small>
+      <p id="total-graf" class="total"></p>
+      <p id="comparacion-graf" class="suave"></p>
+      <svg id="grafico-tiempo" role="img" viewBox="0 0 320 150"></svg>
+      <p id="detalle-barra" aria-live="polite"></p>
+    </section>
+    <h2 class="titulo-grupo">Por categoría</h2>
+    <ul id="categorias-graf" class="grupo"></ul>
+    <details class="tarjeta tabla-detalle">
       <summary>Ver como tabla</summary>
       <table id="tabla"></table>
     </details>

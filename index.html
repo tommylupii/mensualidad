@@ -86,15 +86,6 @@
   </main>
 
   <main id="vista-ajustes" hidden>
-    <h2 class="titulo-grupo">Mercado Pago</h2>
-    <form id="config" class="grupo">
-      <label class="fila"><span>Token</span>
-        <input id="token" type="password" placeholder="Access Token de producción" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label class="fila"><span>Usuario</span>
-        <input id="usuario" inputmode="numeric" placeholder="Se completa solo"></label>
-      <div class="fila"><button class="boton" disabled>Guardar y sincronizar</button></div>
-    </form>
-
     <h2 class="titulo-grupo">Categorías</h2>
     <ul id="cats" class="grupo"></ul>
     <form id="nueva-cat" class="grupo">
@@ -109,6 +100,17 @@
       <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
       <label class="fila"><span>Restaurar copia</span>
         <input id="importar" type="file" accept="application/json,.json" disabled></label>
+    </div>
+
+    <h2 class="titulo-grupo">Mercado Pago</h2>
+    <form id="config" class="grupo">
+      <label class="fila"><span>Token</span>
+        <input id="token" type="password" placeholder="Access Token de producción" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="fila"><span>Usuario</span>
+        <input id="usuario" inputmode="numeric" placeholder="Se completa solo"></label>
+      <div class="fila"><button class="boton" disabled>Guardar y sincronizar</button></div>
+    </form>
+    <div class="grupo">
       <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
     </div>
   </main>

@@ -6,6 +6,7 @@ import {
   sumarPeriodo, totales,
 } from '../logica';
 import { abrirDetalle } from './detalle';
+import { candidatosAhora } from './detalle-aporte';
 import { filaMovimiento } from './fila';
 import { dibujarPresupuesto } from './presupuesto';
 
@@ -13,6 +14,10 @@ export function iniciarResumen(alCategorizar: () => void, alVerTodos: () => void
   $('resumen-categorizar').onclick = alCategorizar;
   $('resumen-ver-todos').onclick = alVerTodos;
   $('resumen-presupuesto-pista').onclick = () => app.irA('ajustes');
+  $('resumen-revisar').onclick = () => {
+    const primero = candidatosAhora()[0];
+    if (primero) abrirDetalle(primero.movimiento.id, true);
+  };
 }
 
 export function dibujarResumen() {
@@ -48,6 +53,12 @@ export function dibujarResumen() {
 
   const hayPresupuesto = dibujarPresupuesto('resumen-presupuesto', 'resumen-presupuesto-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
   $('resumen-presupuesto-pista').hidden = hayPresupuesto;
+
+  const posibles = candidatosAhora().length;
+  $('resumen-aportes').hidden = posibles === 0;
+  $('resumen-aportes-texto').textContent = posibles === 1
+    ? 'Tenés 1 traspaso que podría ser un aporte a tus metas'
+    : `Tenés ${posibles} traspasos que podrían ser aportes a tus metas`;
 
   const cats = porCategoria(gastos, inicio, sumarPeriodo('mes', inicio, 1)).slice(0, 5);
   const totalMes = hastaHoy;

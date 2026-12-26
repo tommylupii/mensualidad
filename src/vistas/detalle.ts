@@ -2,13 +2,15 @@ import { app, guardando } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaLarga, plata } from '../dom';
 import { etiquetaOperacion, iguales, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
+import { candidatosAhora, seccionAporte } from './detalle-aporte';
 import { textoMonto } from './fila';
 
 const ROTULOS: Record<Tipo, string> = { gasto: 'Gasto', ingreso: 'Ingreso', traspaso: 'Traspaso' };
 
-export function abrirDetalle(id: string) {
+export function abrirDetalle(id: string, revision = false) {
   const hoja = $<HTMLDialogElement>('hoja');
   hoja.dataset.id = id;
+  if (revision) hoja.dataset.revision = '1'; else delete hoja.dataset.revision;
   pintar();
   if (!hoja.open) hoja.showModal();
 }
@@ -16,11 +18,19 @@ export function abrirDetalle(id: string) {
 export function iniciarDetalle() {
   const hoja = $<HTMLDialogElement>('hoja');
   hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });
-  hoja.addEventListener('close', () => { delete hoja.dataset.id; });
+  hoja.addEventListener('close', () => { delete hoja.dataset.id; delete hoja.dataset.revision; });
 }
 
 export function repintarDetalle() {
   if ($<HTMLDialogElement>('hoja').open) pintar();
+}
+
+function avanzar() {
+  const hoja = $<HTMLDialogElement>('hoja');
+  const siguiente = candidatosAhora()[0];
+  if (!siguiente) { hoja.close(); return; }
+  hoja.dataset.id = siguiente.movimiento.id;
+  pintar();
 }
 
 function pintar() {
@@ -31,6 +41,7 @@ function pintar() {
   const yo = bd.leer(app.db, 'usuario');
   const tipo = tipoDe(m, yo);
   const cambiar = (accion: () => void) => { guardando(accion); app.refrescar(); };
+  const resolver = (accion: () => void) => { cambiar(accion); if (hoja.dataset.revision) avanzar(); };
 
   const monto = textoMonto(m, yo);
   const importe = crear('p', monto.texto);
@@ -84,6 +95,8 @@ function pintar() {
       partes.push(aplicar);
     }
   }
+
+  if (tipo === 'traspaso') partes.push(...seccionAporte(m, yo, cambiar, resolver));
 
   const listo = crear('button', 'Listo');
   listo.className = 'boton secundario';

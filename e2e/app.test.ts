@@ -78,6 +78,21 @@ suite('app en el navegador', () => {
   const estado = (p: Page, texto: string) =>
     p.waitForFunction((t) => document.querySelector('#estado')!.textContent!.includes(t), { timeout: 10_000 }, texto);
   const ir = (p: Page, vista: string) => p.evaluate((v) => (document.querySelector(`[data-vista="${v}"]`) as HTMLElement).click(), vista);
+  const recargar = async (p: Page) => {
+    await p.evaluate(() => new Promise<void>((listo, mal) => {
+      setTimeout(() => {
+        const r = indexedDB.open('mensualidad', 1);
+        r.onerror = () => mal(r.error);
+        r.onsuccess = () => {
+          const t = r.result.transaction('archivos', 'readwrite');
+          t.objectStore('archivos').get('db');
+          t.oncomplete = () => { r.result.close(); listo(); };
+          t.onerror = () => mal(t.error);
+        };
+      }, 100);
+    }));
+    await p.reload();
+  };
   const texto = (p: Page, selector: string) => p.$eval(selector, (e) => e.textContent ?? '');
   const tocar = (p: Page, contenedor: string, rotulo: string) =>
     p.$$eval(`${contenedor} button`, (bs, t) => (bs.find((b) => b.textContent!.trim().startsWith(t)) as HTMLElement).click(), rotulo);
@@ -135,7 +150,7 @@ suite('app en el navegador', () => {
       await tocar(p, '#hoja .segmentos', 'Traspaso');
       await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
 
-      await p.reload();
+      await recargar(p);
       await estado(p, 'Sincronizado');
       await ir(p, 'movs');
       const filas = await p.$$eval('#lista .mov', (bs) => bs.map((b) => b.textContent!));
@@ -262,7 +277,7 @@ suite('app en el navegador', () => {
       await ir(p, 'resumen');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok'), texto: expect.stringContaining('Quedan') });
 
-      await p.reload();
+      await recargar(p);
       await estado(p, 'Sincronizado');
       await ir(p, 'resumen');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok') });

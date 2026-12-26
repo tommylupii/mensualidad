@@ -157,3 +157,21 @@ dialog button.boton + button.boton { margin-top: 8px; }
 .aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; margin-top: 12px; }
 .aviso .boton { width: auto; flex: none; }
 #resumen-sin-gastos { margin: 0; padding: 1rem 0; }
+
+dialog#categorizar {
+  margin: 0; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; border: 0;
+  background: var(--fondo); color: var(--texto); overflow-y: auto;
+  padding: calc(8px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+.categorizar-barra { display: flex; align-items: center; justify-content: space-between; }
+.categorizar-barra h2 { margin: 0; font-size: 28px; }
+.categorizar-tarjeta { padding: 16px; margin-top: 12px; }
+.categorizar-tarjeta h2 { margin: 4px 0 2px; font-size: 24px; }
+.categorizar-tarjeta p { margin: 2px 0; }
+label.fila.tarjeta { gap: 16px; padding: 10px 16px; }
+label.fila.tarjeta span { white-space: normal; }
+label.fila.tarjeta input { flex: none; width: 24px; height: 24px; accent-color: var(--acento); }
+.categorizar-otras { display: flex; justify-content: space-between; margin-top: 12px; }
+.deshacer { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 4px 16px; border-radius: 12px; background: var(--texto); color: var(--fondo); }
+.deshacer button { color: var(--fondo); font-weight: 700; text-decoration: underline; }
+dialog#categorizar::backdrop { background: var(--fondo); }

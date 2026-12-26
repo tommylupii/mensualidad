@@ -10,7 +10,8 @@ import { sincronizar } from './sincronizar';
 import { dibujarCategorias } from './vistas/ajustes';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
-import { dibujarMovimientos, iniciarMovimientos, mostrarPendientes } from './vistas/movimientos';
+import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
+import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
 function dibujarTodo() {
@@ -46,10 +47,11 @@ async function iniciar() {
 
   iniciarMovimientos();
   iniciarResumen(
-    () => { mostrarPendientes(); app.refrescar(); mostrar('movs'); },
+    abrirCategorizar,
     () => mostrar('movs'),
   );
   iniciarDetalle();
+  iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;
   iniciarGraficos();

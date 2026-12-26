@@ -17,11 +17,6 @@ export function iniciarMovimientos() {
   $('mes-siguiente').onclick = () => { estado.mes = sumarMes(estado.mes, 1); dibujarMovimientos(); };
 }
 
-export function mostrarPendientes() {
-  estado.filtro = 'pendientes';
-  estado.mes = mesDe(new Date().toISOString());
-}
-
 function pasaFiltro(m: Movimiento, yo: string) {
   if (estado.filtro === 'todos') return true;
   if (estado.filtro === 'pendientes') return esGastoPendiente(m, yo);

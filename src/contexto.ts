@@ -6,6 +6,7 @@ export const app = {
   db: undefined as unknown as Database,
   ocupado: false,
   refrescar: () => {},
+  irA: (_vista: string) => {},
 };
 
 export const persistir = () => guardarArchivo(app.db.export());

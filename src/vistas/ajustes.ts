@@ -5,7 +5,7 @@ import { $, crear } from '../dom';
 export function dibujarCategorias() {
   $('cats').replaceChildren(...bd.listarCategorias(app.db).map((c) => {
     const li = crear('li');
-    const fila = crear('div');
+    li.className = 'fila';
     const acciones = crear('span');
     const renombrar = crear('button', 'Renombrar');
     renombrar.onclick = () => {
@@ -15,14 +15,14 @@ export function dibujarCategorias() {
       app.refrescar();
     };
     const borrar = crear('button', 'Borrar');
+    borrar.className = 'peligro';
     borrar.onclick = () => {
       if (!confirm(`¿Borrar "${c.nombre}"? Sus gastos quedan sin categoría.`)) return;
       guardando(() => bd.borrarCategoria(app.db, c.id));
       app.refrescar();
     };
-    acciones.append(renombrar, ' ', borrar);
-    fila.append(crear('span', c.nombre), acciones);
-    li.append(fila);
+    acciones.append(renombrar, borrar);
+    li.append(crear('span', c.nombre), acciones);
     return li;
   }));
 }

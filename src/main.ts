@@ -17,12 +17,16 @@ function dibujarTodo() {
   dibujarCategorias();
 }
 
-function mostrar(vista: 'movs' | 'graf') {
-  $('vista-movs').hidden = vista !== 'movs';
-  $('vista-graf').hidden = vista !== 'graf';
-  $('ver-movs').setAttribute('aria-pressed', String(vista === 'movs'));
-  $('ver-graf').setAttribute('aria-pressed', String(vista === 'graf'));
+const TITULOS: Record<string, string> = { movs: 'Movimientos', graf: 'Gráficos', ajustes: 'Ajustes' };
+
+function mostrar(vista: string) {
+  for (const id of Object.keys(TITULOS)) $(`vista-${id}`).hidden = id !== vista;
+  document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => {
+    if (b.dataset.vista === vista) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('titulo').textContent = TITULOS[vista];
   if (vista === 'graf') dibujarGraficos();
+  window.scrollTo(0, 0);
 }
 
 async function iniciar() {
@@ -36,8 +40,8 @@ async function iniciar() {
 
   $('mes').onchange = dibujarMovimientos;
   $('sin-categoria').onchange = dibujarMovimientos;
-  $('ver-movs').onclick = () => mostrar('movs');
-  $('ver-graf').onclick = () => mostrar('graf');
+  document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
+  app.irA = mostrar;
   $('periodo').onchange = () => {
     grafico.periodo = $<HTMLSelectElement>('periodo').value as Periodo;
     grafico.inicio = inicioPeriodo(grafico.periodo, new Date());

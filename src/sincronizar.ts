@@ -5,9 +5,10 @@ import { buscarMovimientos, desdeCuando } from './mp';
 
 export async function sincronizar() {
   const token = bd.leer(app.db, 'token');
-  if (!token) { estado('Cargá tu token en Ajustes.'); $<HTMLDetailsElement>('ajustes').open = true; return; }
+  if (!token) { estado('Cargá tu token en Ajustes.'); app.irA('ajustes'); return; }
   if (app.ocupado) return;
   app.ocupado = true;
+  $('sincronizar').classList.add('girando');
   estado('Sincronizando…');
   try {
     const inicio = new Date();
@@ -22,5 +23,6 @@ export async function sincronizar() {
     error(e);
   } finally {
     app.ocupado = false;
+    $('sincronizar').classList.remove('girando');
   }
 }

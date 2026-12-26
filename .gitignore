@@ -1,0 +1,6 @@
+node_modules/
+*.json.bak
+mensualidad-copia-*.json
+.env*
+probar_mp.py
+probar_sync.mjs

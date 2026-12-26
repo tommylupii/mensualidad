@@ -1,6 +1,6 @@
 import { app } from '../contexto';
 import * as bd from '../db';
-import { $, crear, etiquetaDia, nombreMes, plata } from '../dom';
+import { $, crear, etiquetaDia, nombreMes, plataCorta } from '../dom';
 import { agruparPorDia, cuenta, esGastoPendiente, mesDe, tipoDe, totales, type Movimiento } from '../logica';
 import { abrirDetalle } from './detalle';
 import { filaMovimiento } from './fila';
@@ -39,9 +39,9 @@ export function dibujarMovimientos() {
   $('totales').replaceChildren(...(resumen.length ? resumen : [['ARS', { ingresos: 0, gastos: 0, ahorro: 0 }] as const]).map(([moneda, t]) => {
     const tarjeta = crear('div');
     tarjeta.className = 'grupo resumen3';
-    for (const [rotulo, valor, clase] of [['Ingresos', t.ingresos, 'ingreso'], ['Gastos', t.gastos, ''], ['Ahorro', t.ahorro, '']] as const) {
+    for (const [rotulo, valor, clase] of [['Ingresos', t.ingresos, 'ingreso'], ['Gastos', t.gastos, 'gasto'], ['Ahorro', t.ahorro, '']] as const) {
       const col = crear('div');
-      col.append(crear('small', rotulo), crear('strong', plata(valor, moneda)));
+      col.append(crear('small', rotulo), crear('strong', plataCorta(valor, moneda)));
       col.className = clase;
       tarjeta.append(col);
     }

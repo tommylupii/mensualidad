@@ -32,3 +32,8 @@ export const nombreMes = (d: Date) => {
   const texto = fechaLarga(d, { month: 'long', year: 'numeric' });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
+
+export const plataCorta = (n: number, moneda: string) => {
+  try { return n.toLocaleString('es-AR', { style: 'currency', currency: moneda, maximumFractionDigits: 0 }); }
+  catch { return `${moneda} ${Math.round(n)}`; }
+};

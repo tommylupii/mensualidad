@@ -347,12 +347,8 @@ suite('app en el navegador', () => {
     await p.$eval('#hoja-meta input[type="date"]', (i, v) => { (i as HTMLInputElement).value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, fin);
     if (inflacion) await p.type('#hoja-meta label:nth-of-type(4) input', inflacion);
   };
-  const aportar = async (p: Page, monto: string) => {
-    await p.type('#hoja-aporte label:nth-of-type(1) input', monto);
-    await p.keyboard.press('Enter');
-  };
 
-  it('metas: crea una meta con el calculador, suma y quita aportes y llega a cumplida', async () => {
+  it('metas: crea una meta con el calculador, un toque en Aporté la cumple y los aportes se pueden quitar', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {
       await conectar(p);
@@ -382,19 +378,12 @@ suite('app en el navegador', () => {
       expect(await tarjeta()).toContain('falta 1 día');
       expect(await tarjeta()).toContain('Ahorrá $\u00a01.000 por mes');
 
+      expect(await texto(p, '#metas .meta-pie .boton')).toBe('Aporté $\u00a01.000');
       await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
-      await p.$eval('#hoja-aporte form', (f) => (f as HTMLFormElement).requestSubmit());
-      expect(await texto(p, '#hoja-aporte .error')).toContain('monto');
-      await aportar(p, '400');
-      expect(await texto(p, '#hoja-aporte')).toContain('$\u00a0400');
-      await p.$eval('#hoja-aporte .boton.secundario', (b) => (b as HTMLElement).click());
-      expect(await tarjeta()).toContain('Ahorrá $\u00a0600 por mes');
-
-      await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
-      await aportar(p, '600');
-      await p.$eval('#hoja-aporte .boton.secundario', (b) => (b as HTMLElement).click());
       expect(await tarjeta()).toContain('Cumplida');
       expect(await tarjeta()).toContain('¡Meta cumplida!');
+      expect(await tarjeta()).toContain('$\u00a01.000 de $\u00a01.000');
+      expect(await texto(p, '#estado')).toContain('Aporte de $\u00a01.000 registrado en Viaje');
       expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(0);
 
       await recargar(p);
@@ -402,12 +391,34 @@ suite('app en el navegador', () => {
       await ir(p, 'metas');
       expect(await tarjeta()).toContain('Cumplida');
 
-      await p.$eval('#metas .enlace', (b) => (b as HTMLElement).click());
+      await tocar(p, '#metas', 'Ver aportes');
+      expect(await p.$('#hoja-aporte form')).toBeNull();
+      expect(await texto(p, '#hoja-aporte')).toContain('$\u00a01.000');
       await tocar(p, '#hoja-aporte', 'Quitar');
+      expect(await texto(p, '#hoja-aporte')).toContain('Todavía no hay aportes');
       await p.$eval('#hoja-aporte .boton.secundario', (b) => (b as HTMLElement).click());
       expect(await tarjeta()).toContain('Al día');
-      expect(await tarjeta()).toContain('Ahorrá');
+      expect(await tarjeta()).toContain('$\u00a00 de $\u00a01.000');
       expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('metas: cada toque en Aporté suma exactamente lo que correspondía ahorrar por período', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      await p.click('#nueva-meta');
+      await llenarMeta(p, 'Gimnasio', '1000', fechaTexto(4));
+      await p.$$eval('#hoja-meta .segmentos button', (b) => (b[0] as HTMLElement).click());
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#metas')).toContain('Ahorrá $\u00a0250 por día');
+      expect(await texto(p, '#metas .meta-pie .boton')).toBe('Aporté $\u00a0250');
+      await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
+      expect(await texto(p, '#metas')).toContain('$\u00a0250 de $\u00a01.000');
+      expect(await texto(p, '#metas')).toContain('Ahorrá $\u00a0188 por día');
+      await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
+      expect(await texto(p, '#metas')).toContain('$\u00a0438 de $\u00a01.000');
     } finally { await cerrar(); }
   });
 

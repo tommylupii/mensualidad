@@ -175,8 +175,13 @@ function abrirEditor(meta: Meta | null) {
   mensaje.className = 'error';
   mensaje.setAttribute('role', 'alert');
 
+  const lectura = crear('small');
+  lectura.className = 'suave lectura';
+  monto.rotulo.append(lectura);
+
   const actualizar = () => {
     const centavos = montoACentavos(monto.input.value);
+    lectura.textContent = centavos === null ? '' : `= ${pesos(centavos)}`;
     const fin = parseFecha(fecha.input.value);
     const porcentaje = leerPorcentaje(inflacion.input.value);
     if (centavos === null || !fin || diasEntre(hoy, fin) <= 0 || Number.isNaN(porcentaje) || porcentaje > 100) {

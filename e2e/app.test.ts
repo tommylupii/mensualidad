@@ -594,6 +594,58 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('pulido: etiquetas de 11 px, aviso del gráfico en gris chico, foco visible y animaciones que respetan "reducir movimiento"', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      const px = (selector: string, propiedad: string) => p.$eval(selector, (e, prop) => getComputedStyle(e).getPropertyValue(prop), propiedad);
+      expect(await px('#barra button', 'font-size')).toBe('11px');
+      await ir(p, 'graf');
+      expect(await px('#detalle-barra', 'font-size')).toBe('13px');
+
+      await ir(p, 'movs');
+      await p.keyboard.press('Tab');
+      const foco = await p.evaluate(() => {
+        const e = document.activeElement as HTMLElement;
+        const s = getComputedStyle(e);
+        return { estilo: s.outlineStyle, ancho: s.outlineWidth };
+      });
+      expect(foco).toEqual({ estilo: 'solid', ancho: '2px' });
+
+      await abrirMovimiento(p, 'Gimnasio');
+      expect(await px('#hoja', 'animation-name')).toBe('subir');
+      await p.keyboard.press('Escape');
+      await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await abrirMovimiento(p, 'Gimnasio');
+      expect(await px('#hoja', 'animation-name')).toBe('none');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('categorizar muestra el avance y el monto de la meta se lee con separador de miles', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      const avance = () => p.$eval('#categorizar progress', (e) => [(e as HTMLProgressElement).value, (e as HTMLProgressElement).max]);
+      expect(await avance()).toEqual([0, GASTOS_PENDIENTES]);
+      await p.$eval('#categorizar .ficha', (b) => (b as HTMLElement).click());
+      const [hechos, total] = await avance();
+      expect(total).toBe(GASTOS_PENDIENTES);
+      expect(hechos).toBeGreaterThanOrEqual(1);
+      await p.keyboard.press('Escape');
+
+      await ir(p, 'metas');
+      await p.click('#nueva-meta');
+      expect(await texto(p, '#hoja-meta .lectura')).toBe('');
+      await p.type('#hoja-meta label:nth-of-type(2) input', '1250000');
+      expect(await texto(p, '#hoja-meta .lectura')).toBe('= $\u00a01.250.000');
+      await p.$eval('#hoja-meta label:nth-of-type(2) input', (i) => { (i as HTMLInputElement).value = 'abc'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      expect(await texto(p, '#hoja-meta .lectura')).toBe('');
+    } finally { await cerrar(); }
+  });
+
   it('los movimientos muestran la hora, y el detalle la fecha completa con hora', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

@@ -8,11 +8,13 @@ interface Accion { texto: string; deshacer: () => void }
 const omitidos = new Set<string>();
 let ultima: Accion | null = null;
 let aplicarIguales = true;
+let totalInicial = 0;
 
 export function abrirCategorizar() {
   omitidos.clear();
   ultima = null;
   aplicarIguales = true;
+  totalInicial = pendientes(bd.listar(app.db), bd.leer(app.db, 'usuario')).length;
   const dialogo = $<HTMLDialogElement>('categorizar');
   pintar();
   if (!dialogo.open) dialogo.showModal();
@@ -36,6 +38,15 @@ function pintar() {
   barra.append(crear('h2', 'Categorizar'), cerrar);
 
   const partes: Node[] = [barra];
+  const total = Math.max(totalInicial, quedan);
+  if (total > 1) {
+    const avance = crear('progress') as HTMLProgressElement;
+    avance.className = 'avance';
+    avance.max = total;
+    avance.value = total - quedan;
+    avance.setAttribute('aria-label', `${total - quedan} de ${total} categorizados`);
+    partes.push(avance);
+  }
 
   if (!m) {
     const vacio = crear('p', quedan === 0 ? 'No quedan gastos sin categoría.' : 'Salteaste el resto de los gastos sin categoría.');

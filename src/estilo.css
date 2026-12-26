@@ -8,6 +8,8 @@
   --separador: #c6c6c8;
   --acento: #0066cc;
   --boton: #0066cc;
+  --tinte: #e5effa;
+  --tinte-texto: #0066cc;
   --peligro: #d70015;
   --ingreso: #1e7a35;
   --gasto: #d70015;
@@ -25,6 +27,8 @@
     --separador: #38383a;
     --acento: #0a84ff;
     --boton: #0a6ad6;
+    --tinte: #14304f;
+    --tinte-texto: #4da3ff;
     --peligro: #ff453a;
     --ingreso: #30d158;
     --gasto: #ff453a;
@@ -250,4 +254,6 @@ dialog#hoja-revision .boton { margin-top: 8px; }
 .avisos .aviso:not([hidden]) ~ .aviso:not([hidden]) { border-top: .5px solid var(--separador); }
 .ficha::after, .segmentos button::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
 .selector button { font-size: 30px; line-height: 1; width: 56px; min-height: 44px; padding: 0; }
+.meta-al_dia .meta-estado { color: var(--ingreso); }
+.meta-al_dia .meta-pie .boton, .meta-cumplida .meta-pie .boton { background: var(--tinte); color: var(--tinte-texto); }
 .fichas:not(.envuelta) { padding-top: 6px; margin-top: -4px; }

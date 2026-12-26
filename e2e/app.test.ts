@@ -551,6 +551,49 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('los toques tienen al menos 44 px y los filtros se ven deslizables', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      const alcanza = (selector: string, margen: number) => p.$$eval(selector, (els, m) => els.every((e) => {
+        const r = e.getBoundingClientRect();
+        if (r.width === 0 || r.left >= window.innerWidth - 28) return true;
+        const x = r.left + Math.min(r.width / 2, 20);
+        const arriba = document.elementFromPoint(x, r.top - m + 1);
+        const abajo = document.elementFromPoint(x, r.bottom + m - 1);
+        return Math.max(r.height + 2 * m, 0) >= 44 && !!arriba && !!abajo && (arriba === e || e.contains(arriba)) && (abajo === e || e.contains(abajo));
+      }), margen);
+      expect(await alcanza('#filtros .ficha', 4)).toBe(true);
+      const flechas = await p.$$eval('#vista-movs .selector button', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+      for (const [w, h] of flechas) { expect(w).toBeGreaterThanOrEqual(44); expect(h).toBeGreaterThanOrEqual(44); }
+      expect(await p.$eval('#filtros', (f) => getComputedStyle(f).maskImage)).toContain('linear-gradient');
+      await p.$eval('#filtros', (f) => { f.scrollLeft = f.scrollWidth; });
+      const ultimo = await p.$eval('#filtros .ficha:last-child', (b) => b.getBoundingClientRect().right);
+      expect(ultimo).toBeLessThanOrEqual(390 - 28);
+
+      await abrirMovimiento(p, 'Gimnasio');
+      expect(await alcanza('#hoja .segmentos button', 6)).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('metas: el estado "Al día" va en verde y el botón Aporté es tenue; las acciones miden 44 px', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await crearMetaViaje(p, '1000');
+      const color = (selector: string, propiedad: string) => p.$eval(selector, (e, prop) => getComputedStyle(e).getPropertyValue(prop), propiedad);
+      const verde = await p.evaluate(() => { const t = document.createElement('span'); t.style.color = 'var(--ingreso)'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; });
+      expect(await color('.meta-al_dia .meta-estado', 'color')).toBe(verde);
+      const solido = await p.evaluate(() => { const t = document.createElement('span'); t.style.background = 'var(--boton)'; document.body.append(t); const c = getComputedStyle(t).backgroundColor; t.remove(); return c; });
+      expect(await color('.meta-pie .boton', 'background-color')).not.toBe(solido);
+      const altos = await p.$$eval('.meta-acciones button', (bs) => bs.map((b) => b.getBoundingClientRect().height));
+      expect(altos.length).toBe(3);
+      for (const h of altos) expect(h).toBeGreaterThanOrEqual(44);
+    } finally { await cerrar(); }
+  });
+
   it('los movimientos muestran la hora, y el detalle la fecha completa con hora', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

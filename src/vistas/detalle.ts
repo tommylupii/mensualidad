@@ -1,7 +1,7 @@
 import { app, guardando } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
-import { claveDescripcion, etiquetaOperacion, iguales, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
+import { claveDescripcion, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
 import { seccionAporte } from './detalle-aporte';
 import { abrirReglaEditor, resumenRegla } from './reglas';
 import { textoMonto } from './fila';
@@ -71,20 +71,11 @@ function pintar() {
       const b = crear('button', texto);
       b.className = 'ficha';
       b.setAttribute('aria-pressed', String(valor === m.categoria || (valor === null && !m.categoria)));
-      b.onclick = () => cambiar(() => bd.categorizar(app.db, m.id, valor));
+      b.onclick = () => cambiar(() => (valor === null ? bd.categorizar(app.db, m.id, null) : void bd.categorizarYRecordar(app.db, yo, [m.id], valor)));
       return b;
     };
     fichas.append(ficha('Sin categoría', null), ...nombres.map((c) => ficha(c.nombre, c.id)));
     partes.push(crear('h3', 'Categoría'), fichas);
-
-    const parecidos = m.categoria ? iguales(todos, yo, m) : [];
-    if (parecidos.length) {
-      const total = parecidos.reduce((s, o) => s + o.monto - o.devuelto, 0);
-      const aplicar = crear('button', `Aplicar también a ${parecidos.length} ${parecidos.length === 1 ? 'gasto igual' : 'gastos iguales'} (${plata(total, m.moneda)})`);
-      aplicar.className = 'boton';
-      aplicar.onclick = () => cambiar(() => bd.categorizarVarios(app.db, parecidos.map((o) => o.id), m.categoria));
-      partes.push(aplicar);
-    }
   }
 
   if (tipo === 'traspaso') partes.push(...seccionAporte(m, yo, cambiar));

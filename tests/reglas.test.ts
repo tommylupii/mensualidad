@@ -137,11 +137,12 @@ describe('reglas: migración y copias', () => {
     v5.run("INSERT INTO movimientos VALUES ('1','mercadopago','2027-01-10T12:00:00.000Z',500,0,'ARS','approved','regular_payment','','111','222','Netflix','ocio',NULL)");
     v5.run("INSERT INTO categorias VALUES ('ocio','Ocio',0)");
     v5.run("INSERT INTO config VALUES ('token','SECRETO')");
+    v5.run("INSERT INTO config VALUES ('usuario','111')");
     v5.run('PRAGMA user_version = 5');
     const db = new SQL.Database(v5.export());
     expect(bd.preparar(db)).toBe(true);
     expect(bd.listar(db)).toHaveLength(1);
-    expect(r.listarReglas(db)).toEqual([]);
+    expect(r.listarReglas(db).map((x) => [x.clave, x.categoria])).toEqual([['netflix', 'ocio']]);
     expect(bd.leer(db, 'token')).toBe('SECRETO');
     r.guardarRegla(db, 'Netflix', { categoria: 'ocio' });
     expect(bd.preparar(new SQL.Database(db.export()))).toBe(false);
@@ -176,5 +177,62 @@ describe('reglas: migración y copias', () => {
     const db = await nueva();
     expect(bd.importar(db, JSON.stringify({ app: 'mensualidad', version: 5, movimientos: [] }))).toBe(0);
     expect(r.listarReglas(db)).toEqual([]);
+  });
+});
+
+
+describe('reglas: la categoría se recuerda sola', () => {
+  it('categorizar recuerda la categoría y la aplica a los iguales sin categoría, nuevos o viejos', async () => {
+    const db = await nueva();
+    bd.guardar(db, [mov('1', 'Kiosco Sur'), mov('2', 'KIOSCO  sur'), mov('3', 'Kiosco Sur', { categoria: 'ocio' }), mov('4', 'Otro')]);
+    const afectados = bd.categorizarYRecordar(db, YO, ['1'], 'comidas');
+    expect(afectados).toEqual(['2']);
+    expect(categoria(db, '1')).toBe('comidas');
+    expect(categoria(db, '2')).toBe('comidas');
+    expect(categoria(db, '3')).toBe('ocio');
+    expect(categoria(db, '4')).toBeNull();
+    expect(r.obtenerRegla(db, 'kiosco sur')?.categoria).toBe('comidas');
+    bd.guardar(db, [mov('5', 'Kiosco Sur')]);
+    expect(bd.aplicarReglas(db, YO, new Set(['5']))).toEqual(['5']);
+  });
+
+  it('cambiar de categoría actualiza la regla y conserva el nombre', async () => {
+    const db = await nueva();
+    bd.guardar(db, [mov('1', 'Netflix')]);
+    r.guardarRegla(db, 'Netflix', { categoria: 'ocio', nombre: 'Peli' });
+    bd.categorizarYRecordar(db, YO, ['1'], 'suscripciones');
+    expect(r.obtenerRegla(db, 'Netflix')).toMatchObject({ categoria: 'suscripciones', nombre: 'Peli' });
+  });
+
+  it('sin descripción categoriza pero no crea regla', async () => {
+    const db = await nueva();
+    bd.guardar(db, [mov('1', '  ')]);
+    bd.categorizarYRecordar(db, YO, ['1'], 'otros');
+    expect(categoria(db, '1')).toBe('otros');
+    expect(r.listarReglas(db)).toEqual([]);
+  });
+
+  it('aprende de lo ya categorizado: gana la categoría más usada y no pisa reglas existentes', async () => {
+    const db = await nueva();
+    bd.guardar(db, [
+      mov('1', 'Bar', { categoria: 'ocio' }), mov('2', 'bar', { categoria: 'comidas' }), mov('3', 'BAR', { categoria: 'comidas' }),
+      mov('4', 'Cine', { categoria: 'ocio' }), mov('5', 'Cine', { categoria: 'comidas', fecha: '2027-02-01T12:00:00.000Z' }),
+      mov('6', 'Kiosco', { categoria: 'otros' }), mov('7', 'Sueldo', { categoria: 'otros', tipoUsuario: 'ingreso' }),
+    ]);
+    r.guardarRegla(db, 'Kiosco', { categoria: 'ropa' });
+    bd.aprenderReglas(db, YO);
+    expect(r.listarReglas(db).map((x) => [x.clave, x.categoria])).toEqual([['bar', 'comidas'], ['cine', 'comidas'], ['kiosco', 'ropa']]);
+  });
+
+  it('restaurar una copia sin reglas las aprende de los gastos categorizados', async () => {
+    const origen = await nueva();
+    bd.guardar(origen, [mov('1', 'Netflix', { categoria: 'suscripciones' })]);
+    bd.escribir(origen, 'usuario', YO);
+    const copia = JSON.parse(bd.exportar(origen));
+    delete copia.reglas;
+    const destino = await nueva();
+    bd.escribir(destino, 'usuario', YO);
+    bd.importar(destino, JSON.stringify(copia));
+    expect(r.obtenerRegla(destino, 'Netflix')?.categoria).toBe('suscripciones');
   });
 });

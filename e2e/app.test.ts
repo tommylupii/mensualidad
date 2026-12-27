@@ -129,14 +129,11 @@ suite('app en el navegador', () => {
       await p.click('#resumen-categorizar');
       const pantalla = () => texto(p, '#categorizar');
       expect(await pantalla()).toContain('Supermercado Día');
-      expect(await pantalla()).toContain('Aplicar también a 4 gastos iguales');
+      expect(await pantalla()).not.toContain('Aplicar también');
       await tocar(p, '#categorizar', 'Supermercado');
       expect(await pantalla()).toContain(`${GASTOS_PENDIENTES - 5} gastos sin categoría`);
       await tocar(p, '#categorizar', 'Deshacer');
       expect(await pantalla()).toContain(`${GASTOS_PENDIENTES} gastos sin categoría`);
-      await p.$eval('#categorizar input[type="checkbox"]', (c) => (c as HTMLInputElement).click());
-      await tocar(p, '#categorizar', 'Supermercado');
-      expect(await pantalla()).toContain(`${GASTOS_PENDIENTES - 1} gastos sin categoría`);
     } finally { await cerrar(); }
   });
 
@@ -657,10 +654,8 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'resumen');
       await p.click('#resumen-categorizar');
-      expect(await texto(p, '#categorizar')).toContain('Recordar para los próximos gastos de «Supermercado Día»');
-      expect(await p.$eval('#categorizar .recordar input', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      expect(await texto(p, '#categorizar')).not.toContain('Recordar');
       await tocar(p, '#categorizar', 'Supermercado');
-      expect(await texto(p, '#categorizar')).toContain('regla guardada');
       await p.keyboard.press('Escape');
 
       extras.push(pago(20, 0, { description: 'SUPERMERCADO  día ' }), pago(21, 0, { description: 'Café Martínez' }));
@@ -681,32 +676,43 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
-  it('reglas: con el interruptor apagado o después de deshacer no se guarda ninguna regla', async () => {
+  it('reglas: categorizar desde el detalle recuerda la categoría y la aplica a los iguales viejos', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'Supermercado Día')).every((s) => s.includes('Sin categoría'))).toBe(true);
+      await abrirMovimiento(p, 'Supermercado Día');
+      await tocar(p, '#hoja', 'Supermercado');
+      await p.keyboard.press('Escape');
+      expect((await categoriaDe(p, 'Supermercado Día')).every((s) => s.includes('Supermercado'))).toBe(true);
+      await ir(p, 'ajustes');
+      expect(await texto(p, '#reglas')).toContain('Supermercado Día');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('reglas: después de deshacer no queda ninguna regla', async () => {
     const extras: object[] = [];
     const { p, cerrar } = await abrir(extras);
     try {
       await conectar(p);
       await ir(p, 'resumen');
       await p.click('#resumen-categorizar');
-      await p.$eval('#categorizar .recordar input', (i) => (i as HTMLElement).click());
-      await tocar(p, '#categorizar', 'Supermercado');
-      expect(await texto(p, '#categorizar')).not.toContain('regla guardada');
-      await p.keyboard.press('Escape');
-
-      await p.click('#resumen-categorizar');
-      expect(await p.$eval('#categorizar .recordar input', (i) => (i as HTMLInputElement).checked)).toBe(true);
       await tocar(p, '#categorizar', 'Hogar');
-      expect(await texto(p, '#categorizar')).toContain('regla guardada');
       await tocar(p, '#categorizar', 'Deshacer');
       await p.keyboard.press('Escape');
 
       extras.push(pago(22, 0, { description: 'Supermercado Día' }), pago(23, 0, { description: 'Café Martínez' }));
+      await ir(p, 'ajustes');
+      expect(await p.$eval('#reglas-vacio', (e) => (e as HTMLElement).hidden)).toBe(false);
       await p.click('#sincronizar');
       await estado(p, 'Sincronizado: ');
       await new Promise((ok) => setTimeout(ok, 300));
       expect(await texto(p, '#estado')).not.toContain('reglas');
       await ir(p, 'movs');
       expect((await categoriaDe(p, 'Café Martínez')).every((s) => s.includes('Sin categoría'))).toBe(true);
+      expect((await categoriaDe(p, 'Supermercado Día')).every((s) => s.includes('Sin categoría'))).toBe(true);
     } finally { await cerrar(); }
   });
 

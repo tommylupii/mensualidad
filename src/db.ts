@@ -1,12 +1,12 @@
 import type { Database } from 'sql.js';
 import { listarAportes, listarDescartes, listarMetas, restaurarMetas } from './dbmetas';
-import { listarReglas, nombresPorClave, restaurarReglas } from './dbreglas';
-import { claveDescripcion, esGastoPendiente, normalizarTipo, type Movimiento, type Tipo } from './logica';
+import { guardarRegla, listarReglas, nombresPorClave, restaurarReglas } from './dbreglas';
+import { claveDescripcion, cuenta, esGastoPendiente, normalizarTipo, tipoDe, type Movimiento, type Tipo } from './logica';
 
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 6;
+const VERSION = 7;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -47,6 +47,7 @@ export function preparar(db: Database): boolean {
   const columnasAportes = db.exec('PRAGMA table_info(aportes)')[0].values.map((f) => f[1]);
   if (!columnasAportes.includes('movimiento')) db.run('ALTER TABLE aportes ADD COLUMN movimiento TEXT');
   db.run('CREATE UNIQUE INDEX IF NOT EXISTS aporte_movimiento ON aportes(movimiento) WHERE movimiento IS NOT NULL');
+  aprenderReglas(db, leer(db, 'usuario'));
   db.run(`PRAGMA user_version = ${VERSION}`);
   return true;
 }
@@ -107,6 +108,44 @@ export function aplicarReglas(db: Database, yo: string, ids?: ReadonlySet<string
   }
   for (const [categoria, grupo] of porCategoria) categorizarVarios(db, grupo, categoria);
   return [...porCategoria.values()].flat();
+}
+
+export function categorizarYRecordar(db: Database, yo: string, ids: string[], categoria: string): string[] {
+  const elegidos = new Set(ids);
+  const todos = listarCrudos(db);
+  const muestras = new Map<string, string>();
+  for (const m of todos) {
+    const clave = claveDescripcion(m.descripcion ?? '');
+    if (elegidos.has(m.id) && clave && !muestras.has(clave)) muestras.set(clave, m.descripcion ?? '');
+  }
+  for (const descripcion of muestras.values()) guardarRegla(db, descripcion, { categoria });
+  categorizarVarios(db, ids, categoria);
+  const afectados = todos
+    .filter((m) => !elegidos.has(m.id) && muestras.has(claveDescripcion(m.descripcion ?? '')) && esGastoPendiente(m, yo))
+    .map((m) => m.id);
+  categorizarVarios(db, afectados, categoria);
+  return afectados;
+}
+
+export function aprenderReglas(db: Database, yo: string) {
+  const validas = new Set(listarCategorias(db).map((c) => c.id));
+  const conCategoria = new Set(listarReglas(db).filter((r) => r.categoria).map((r) => r.clave));
+  const grupos = new Map<string, { descripcion: string; votos: Map<string, { n: number; fecha: string }> }>();
+  for (const m of listarCrudos(db)) {
+    const clave = claveDescripcion(m.descripcion ?? '');
+    if (!clave || conCategoria.has(clave) || !m.categoria || !validas.has(m.categoria)) continue;
+    if (!cuenta(m) || tipoDe(m, yo) !== 'gasto') continue;
+    const grupo = grupos.get(clave) ?? { descripcion: m.descripcion ?? '', votos: new Map() };
+    const voto = grupo.votos.get(m.categoria) ?? { n: 0, fecha: '' };
+    voto.n += 1;
+    if (m.fecha > voto.fecha) voto.fecha = m.fecha;
+    grupo.votos.set(m.categoria, voto);
+    grupos.set(clave, grupo);
+  }
+  for (const grupo of grupos.values()) {
+    const [categoria] = [...grupo.votos].sort((a, b) => b[1].n - a[1].n || (a[1].fecha < b[1].fecha ? 1 : -1))[0];
+    guardarRegla(db, grupo.descripcion, { categoria });
+  }
 }
 
 export function clasificar(db: Database, id: string, tipo: Tipo | null) {
@@ -249,5 +288,6 @@ export function importar(db: Database, texto: string): number {
   }
   restaurarMetas(db, copia.metas, copia.aportes, copia.descartes);
   restaurarReglas(db, copia.reglas);
+  aprenderReglas(db, leer(db, 'usuario'));
   return movs.length;
 }

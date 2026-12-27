@@ -103,7 +103,7 @@ describe('metas en las copias', () => {
     const meta = m.crearMeta(origen, datos({ inflacion: 3 }), HOY);
     m.registrarAporte(origen, meta.id, 4000, '2027-01-12');
     const copia = bd.exportar(origen);
-    expect(JSON.parse(copia).version).toBe(6);
+    expect(JSON.parse(copia).version).toBe(7);
     expect(copia).not.toContain('SECRETO');
 
     const destino = await nueva();

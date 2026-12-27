@@ -1,11 +1,12 @@
 import type { Database } from 'sql.js';
 import { listarAportes, listarDescartes, listarMetas, restaurarMetas } from './dbmetas';
-import { normalizarTipo, type Movimiento, type Tipo } from './logica';
+import { listarReglas, nombresPorClave, restaurarReglas } from './dbreglas';
+import { claveDescripcion, esGastoPendiente, normalizarTipo, type Movimiento, type Tipo } from './logica';
 
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 5;
+const VERSION = 6;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -30,7 +31,10 @@ export function preparar(db: Database): boolean {
     inicio TEXT NOT NULL, fin TEXT NOT NULL, frecuencia TEXT NOT NULL, inflacion REAL);
     CREATE TABLE IF NOT EXISTS aportes (
     id TEXT PRIMARY KEY, meta TEXT NOT NULL, fecha TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0), movimiento TEXT);
-    CREATE TABLE IF NOT EXISTS descartes (movimiento TEXT PRIMARY KEY);`);
+    CREATE TABLE IF NOT EXISTS descartes (movimiento TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS reglas (
+    clave TEXT PRIMARY KEY, descripcion TEXT NOT NULL, categoria TEXT, nombre TEXT,
+    CHECK (categoria IS NOT NULL OR nombre IS NOT NULL));`);
   const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
   if (version >= VERSION) return false;
   const columnas = db.exec('PRAGMA table_info(movimientos)')[0].values.map((f) => f[1]);
@@ -67,7 +71,7 @@ export function guardar(db: Database, movs: Movimiento[]) {
   }
 }
 
-export function listar(db: Database): Movimiento[] {
+function listarCrudos(db: Database): Movimiento[] {
   const st = db.prepare('SELECT * FROM movimientos');
   const filas: Movimiento[] = [];
   while (st.step()) {
@@ -77,6 +81,32 @@ export function listar(db: Database): Movimiento[] {
   }
   st.free();
   return filas.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
+}
+
+export function listar(db: Database): Movimiento[] {
+  const filas = listarCrudos(db);
+  const nombres = nombresPorClave(db);
+  if (nombres.size === 0) return filas;
+  for (const m of filas) {
+    const alias = nombres.get(claveDescripcion(m.descripcion ?? ''));
+    if (alias) m.alias = alias;
+  }
+  return filas;
+}
+
+export function aplicarReglas(db: Database, yo: string, ids?: ReadonlySet<string>): string[] {
+  const porClave = new Map(listarReglas(db).flatMap((r) => (r.categoria ? [[r.clave, r.categoria] as const] : [])));
+  if (porClave.size === 0) return [];
+  const validas = new Set(listarCategorias(db).map((c) => c.id));
+  const porCategoria = new Map<string, string[]>();
+  for (const m of listarCrudos(db)) {
+    if ((ids && !ids.has(m.id)) || !esGastoPendiente(m, yo)) continue;
+    const categoria = porClave.get(claveDescripcion(m.descripcion ?? ''));
+    if (!categoria || !validas.has(categoria)) continue;
+    porCategoria.set(categoria, [...(porCategoria.get(categoria) ?? []), m.id]);
+  }
+  for (const [categoria, grupo] of porCategoria) categorizarVarios(db, grupo, categoria);
+  return [...porCategoria.values()].flat();
 }
 
 export function clasificar(db: Database, id: string, tipo: Tipo | null) {
@@ -153,6 +183,8 @@ export function fijarTope(db: Database, categoria: string, centavos: number | nu
 export function borrarCategoria(db: Database, id: string) {
   db.run('UPDATE movimientos SET categoria=NULL WHERE categoria=?', [id]);
   db.run('DELETE FROM topes WHERE categoria=?', [id]);
+  db.run('DELETE FROM reglas WHERE categoria=? AND nombre IS NULL', [id]);
+  db.run('UPDATE reglas SET categoria=NULL WHERE categoria=?', [id]);
   db.run('DELETE FROM categorias WHERE id=?', [id]);
 }
 
@@ -167,8 +199,8 @@ export function escribir(db: Database, clave: string, valor: string) {
 export function exportar(db: Database): string {
   const topes = [...listarTopes(db)].map(([categoria, centavos]) => ({ categoria, centavos }));
   return JSON.stringify({
-    app: 'mensualidad', version: 5, categorias: listarCategorias(db), topes, metas: listarMetas(db),
-    aportes: listarAportes(db), descartes: [...listarDescartes(db)], movimientos: listar(db),
+    app: 'mensualidad', version: 6, categorias: listarCategorias(db), topes, metas: listarMetas(db),
+    aportes: listarAportes(db), descartes: [...listarDescartes(db)], reglas: listarReglas(db), movimientos: listarCrudos(db),
   });
 }
 
@@ -216,5 +248,6 @@ export function importar(db: Database, texto: string): number {
     }
   }
   restaurarMetas(db, copia.metas, copia.aportes, copia.descartes);
+  restaurarReglas(db, copia.reglas);
   return movs.length;
 }

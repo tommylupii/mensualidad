@@ -6,6 +6,7 @@ export const TIPOS: Tipo[] = ['gasto', 'ingreso', 'traspaso'];
 
 export interface Movimiento {
   id: string;
+  alias?: string;
   fuente: string;
   fecha: string;
   monto: number;
@@ -172,7 +173,7 @@ const ETIQUETAS_OPERACION: Record<string, string> = {
 
 export const etiquetaOperacion = (operacion: string) => ETIQUETAS_OPERACION[operacion] ?? 'Movimiento';
 
-export const tituloDe = (m: Movimiento) => m.descripcion.trim() || etiquetaOperacion(m.operacion);
+export const tituloDe = (m: Movimiento) => m.alias || m.descripcion.trim() || etiquetaOperacion(m.operacion);
 
 export const claveDescripcion = (descripcion: string) =>
   descripcion.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();

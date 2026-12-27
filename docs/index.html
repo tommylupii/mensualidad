@@ -13,8 +13,8 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-BbYg4aSr.js"></script>
-  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-DY3KfJ7Y.css">
+  <script type="module" crossorigin src="/mensualidad/assets/index-BhVOua9X.js"></script>
+  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-Dxh1PGqc.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
   <header id="cabecera">
@@ -45,6 +45,14 @@
       <div id="resumen-aportes" class="aviso" hidden>
         <span id="resumen-aportes-texto"></span>
         <button id="resumen-revisar" class="boton">Revisar</button>
+      </div>
+      <div id="resumen-devoluciones" class="aviso" hidden>
+        <span id="resumen-devoluciones-texto"></span>
+        <button id="resumen-devoluciones-ver" class="boton">Revisar</button>
+      </div>
+      <div id="resumen-deudas" class="aviso" hidden>
+        <span id="resumen-deudas-texto"></span>
+        <button id="resumen-deudas-ver" class="boton">Ver deudas</button>
       </div>
     </section>
 
@@ -147,6 +155,8 @@
   <dialog id="hoja-aporte" class="hoja-formulario" aria-label="Aportes a la meta"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
+  <dialog id="hoja-deuda" class="hoja-formulario" aria-label="Deuda"></dialog>
+  <dialog id="hoja-deudas" class="hoja-formulario" aria-label="Deudas"></dialog>
   <dialog id="hoja-revision" class="hoja-formulario" aria-label="Revisar traspaso"></dialog>
 
   <nav id="barra" aria-label="Secciones">

@@ -9,6 +9,7 @@ import { usuarioDesdeToken } from './logica';
 import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
 import { dibujarReglas, iniciarReglas } from './vistas/reglas';
+import { dibujarDeudas, iniciarDeudas } from './vistas/deudas';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
@@ -20,6 +21,7 @@ import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 function dibujarTodo() {
   const y = window.scrollY;
   dibujarResumen();
+  dibujarDeudas();
   dibujarMovimientos();
   dibujarGraficos();
   dibujarMetas();
@@ -61,6 +63,7 @@ async function iniciar() {
   iniciarMetas();
   iniciarRevision();
   iniciarReglas();
+  iniciarDeudas();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;

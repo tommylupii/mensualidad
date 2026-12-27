@@ -3,6 +3,7 @@ import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
 import { claveDescripcion, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
 import { obtenerRegla } from '../dbreglas';
+import { seccionDeuda, textoDeudaDe } from './deudas';
 import { puedeSerAporte, seccionAporte, textoAporte } from './detalle-aporte';
 import { abrirRevisionDe } from './revision';
 import { abrirReglaEditor, resumenRegla } from './reglas';
@@ -61,6 +62,8 @@ function pintar() {
     if (tipo === 'gasto') fila('Categoría', bd.listarCategorias(app.db).find((c) => c.id === m.categoria)?.nombre ?? 'Sin categoría');
     const aporte = tipo === 'traspaso' ? textoAporte(m) : null;
     if (aporte) fila('Meta de ahorro', aporte);
+    const deuda = textoDeudaDe(m);
+    if (deuda) fila('Deuda', deuda);
     if (claveDescripcion(m.descripcion) && obtenerRegla(app.db, m.descripcion)) fila('Regla', resumenRegla(m.descripcion).replace(/^Regla: /, ''));
     const sugerir = tipo === 'traspaso' && puedeSerAporte(m, yo);
     const botones: Node[] = [];
@@ -115,6 +118,7 @@ function pintar() {
   }
 
   if (tipo === 'traspaso') partes.push(...seccionAporte(m, cambiar));
+  if (tipo === 'gasto') partes.push(...seccionDeuda(m));
 
   if (claveDescripcion(m.descripcion)) {
     const regla = crear('button', resumenRegla(m.descripcion));

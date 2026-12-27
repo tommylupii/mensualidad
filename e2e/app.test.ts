@@ -93,6 +93,7 @@ suite('app en el navegador', () => {
     }));
     await p.reload();
   };
+  const cerrada = (p: Page, id: string) => p.waitForFunction((i) => !(document.getElementById(i) as HTMLDialogElement).open, { timeout: 10_000 }, id);
   const visible = (p: Page, selector: string) =>
     p.$eval(selector, (e) => getComputedStyle(e).display !== 'none' && !e.parentElement?.closest('[hidden]'));
   const texto = (p: Page, selector: string) => p.$eval(selector, (e) => e.textContent ?? '');
@@ -524,7 +525,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'ajustes');
       const titulos = await p.$$eval('#vista-ajustes h2', (hs) => hs.map((h) => h.textContent!.replace('+', '').trim()));
-      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Categorías']);
+      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Categorías', 'Reglas']);
       expect(await p.$eval('#importar', (i) => (i as HTMLInputElement).hidden)).toBe(true);
       const [selector] = await Promise.all([p.waitForFileChooser(), p.click('#restaurar')]);
       await selector.cancel();
@@ -643,6 +644,159 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#hoja-meta .lectura')).toBe('= $\u00a01.250.000');
       await p.$eval('#hoja-meta label:nth-of-type(2) input', (i) => { (i as HTMLInputElement).value = 'abc'; i.dispatchEvent(new Event('input', { bubbles: true })); });
       expect(await texto(p, '#hoja-meta .lectura')).toBe('');
+    } finally { await cerrar(); }
+  });
+
+  const categoriaDe = (p: Page, texto: string) =>
+    p.$$eval('#lista .mov', (bs, t) => bs.filter((b) => b.textContent!.includes(t)).map((b) => b.querySelector('.mov-sub')!.textContent!), texto);
+
+  it('reglas: se crean al categorizar, se aplican solas a lo nuevo al sincronizar y no pisan lo elegido a mano', async () => {
+    const extras: object[] = [];
+    const { p, problemas, cerrar } = await abrir(extras);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      expect(await texto(p, '#categorizar')).toContain('Recordar para los próximos gastos de «Supermercado Día»');
+      expect(await p.$eval('#categorizar .recordar input', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      await tocar(p, '#categorizar', 'Supermercado');
+      expect(await texto(p, '#categorizar')).toContain('regla guardada');
+      await p.keyboard.press('Escape');
+
+      extras.push(pago(20, 0, { description: 'SUPERMERCADO  día ' }), pago(21, 0, { description: 'Café Martínez' }));
+      await p.click('#sincronizar');
+      await estado(p, '1 gasto categorizado con tus reglas');
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'SUPERMERCADO')).join()).toContain('Supermercado');
+      expect((await categoriaDe(p, 'Café Martínez')).join()).toContain('Sin categoría');
+
+      await abrirMovimiento(p, 'SUPERMERCADO');
+      await tocar(p, '#hoja', 'Ocio');
+      await p.keyboard.press('Escape');
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado');
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'SUPERMERCADO')).join()).toContain('Ocio');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('reglas: con el interruptor apagado o después de deshacer no se guarda ninguna regla', async () => {
+    const extras: object[] = [];
+    const { p, cerrar } = await abrir(extras);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      await p.$eval('#categorizar .recordar input', (i) => (i as HTMLElement).click());
+      await tocar(p, '#categorizar', 'Supermercado');
+      expect(await texto(p, '#categorizar')).not.toContain('regla guardada');
+      await p.keyboard.press('Escape');
+
+      await p.click('#resumen-categorizar');
+      expect(await p.$eval('#categorizar .recordar input', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      await tocar(p, '#categorizar', 'Hogar');
+      expect(await texto(p, '#categorizar')).toContain('regla guardada');
+      await tocar(p, '#categorizar', 'Deshacer');
+      await p.keyboard.press('Escape');
+
+      extras.push(pago(22, 0, { description: 'Supermercado Día' }), pago(23, 0, { description: 'Café Martínez' }));
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado: ');
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(await texto(p, '#estado')).not.toContain('reglas');
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'Café Martínez')).every((s) => s.includes('Sin categoría'))).toBe(true);
+    } finally { await cerrar(); }
+  });
+
+  it('reglas: se ven en Ajustes, se renombran y se borran con doble toque', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#reglas-vacio')).toBe(true);
+      expect(await visible(p, '#reglas')).toBe(false);
+
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      await tocar(p, '#categorizar', 'Supermercado');
+      await p.keyboard.press('Escape');
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#reglas-vacio')).toBe(false);
+      expect(await texto(p, '#reglas')).toContain('Supermercado Día');
+      expect(await texto(p, '#reglas')).toContain('Supermercado');
+
+      await tocar(p, '#reglas', 'Supermercado Día');
+      expect(await texto(p, '#hoja-regla')).toContain('Descripción: «Supermercado Día»');
+      await p.type('#hoja-regla input[type="text"]', 'Súper Día');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-regla');
+      expect(await texto(p, '#estado')).toContain('Regla guardada');
+      expect(await texto(p, '#reglas')).toContain('Súper Día');
+      await ir(p, 'movs');
+      expect((await p.$$eval('#lista .mov-titulo', (t) => t.map((x) => x.textContent))).filter((x) => x === 'Súper Día').length).toBeGreaterThan(0);
+      await abrirMovimiento(p, 'Súper Día');
+      expect(await texto(p, '#hoja')).toContain('Regla: siempre en Supermercado · se muestra como Súper Día');
+      await p.keyboard.press('Escape');
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'ajustes');
+      await tocar(p, '#reglas', 'Súper Día');
+      expect(await p.$eval('#hoja-regla input[type="text"]', (i) => (i as HTMLInputElement).value)).toBe('Súper Día');
+      await tocar(p, '#hoja-regla', 'Borrar regla');
+      expect(await visible(p, '#hoja-regla')).toBe(true);
+      await tocar(p, '#hoja-regla', 'Tocá de nuevo');
+      await cerrada(p, 'hoja-regla');
+      expect(await visible(p, '#reglas-vacio')).toBe(true);
+      await ir(p, 'movs');
+      expect(await p.$$eval('#lista .mov-titulo', (t) => t.some((x) => x.textContent === 'Súper Día'))).toBe(false);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('reglas: se crean desde el detalle de un movimiento, aplican la categoría y validan que haya algo', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Gimnasio');
+      expect(await texto(p, '#hoja')).toContain('Crear una regla para este comercio');
+      await tocar(p, '#hoja', 'Crear una regla');
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-regla .error')).toContain('Elegí una categoría');
+      expect(await visible(p, '#hoja-regla')).toBe(true);
+      await tocar(p, '#hoja-regla', 'Ocio');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-regla');
+      expect(await texto(p, '#estado')).toContain('Regla guardada y aplicada a 1 gasto');
+      expect(await texto(p, '#hoja')).toContain('Regla: siempre en Ocio');
+      expect((await categoriaDe(p, 'Gimnasio')).join()).toContain('Ocio');
+    } finally { await cerrar(); }
+  });
+
+  it('reglas: una copia con reglas se restaura y una vieja sin reglas también', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      const archivo = join(carpeta, 'con-reglas.json');
+      writeFileSync(archivo, JSON.stringify({
+        app: 'mensualidad', version: 6, movimientos: [],
+        reglas: [{ clave: 'netflix', descripcion: 'Netflix', categoria: 'suscripciones', nombre: 'Net' }, { clave: 'x', descripcion: 5 }],
+      }));
+      await ir(p, 'ajustes');
+      await (await p.$('#importar'))!.uploadFile(archivo);
+      await estado(p, 'Copia restaurada');
+      expect(await texto(p, '#reglas')).toContain('Net');
+      expect(await p.$$('#reglas li')).toHaveLength(1);
+
+      const vieja = join(carpeta, 'sin-reglas.json');
+      writeFileSync(vieja, JSON.stringify({ app: 'mensualidad', version: 5, movimientos: [] }));
+      await (await p.$('#importar'))!.uploadFile(vieja);
+      await estado(p, 'Copia restaurada');
+      expect(await p.$$('#reglas li')).toHaveLength(1);
+      expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });
 

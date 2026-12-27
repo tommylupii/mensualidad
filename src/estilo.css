@@ -271,3 +271,5 @@ progress.avance::-webkit-progress-bar { background: var(--pista); }
 progress.avance::-webkit-progress-value { background: var(--barra); border-radius: 3px; }
 progress.avance::-moz-progress-bar { background: var(--barra); border-radius: 3px; }
 .lectura { display: block; margin-top: 4px; min-height: 1.3em; }
+.nota-reglas { margin: 0 16px 16px; font-size: 13px; }
+button.regla-enlace { display: block; margin-top: 12px; text-align: left; padding: 0; }

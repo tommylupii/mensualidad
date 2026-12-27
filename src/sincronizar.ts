@@ -27,12 +27,14 @@ export async function sincronizar() {
     const movs = await buscarMovimientos(token, bd.leer(app.db, 'usuario'), desdeCuando(bd.leer(app.db, 'ultima')), inicio);
     if (bd.leer(app.db, 'token') !== token) return;
     const conocidos = new Set(candidatosAhora().map((c) => c.movimiento.id));
+    const yaGuardados = new Set(bd.listar(app.db).map((m) => m.id));
     bd.guardar(app.db, movs);
+    const aplicados = bd.aplicarReglas(app.db, bd.leer(app.db, 'usuario'), new Set(movs.map((m) => m.id).filter((id) => !yaGuardados.has(id)))).length;
     bd.escribir(app.db, 'ultima', inicio.toISOString());
     await persistir();
     ultimaVez = Date.now();
     app.refrescar();
-    estado(`Sincronizado: ${movs.length} movimientos revisados.`);
+    estado(`Sincronizado: ${movs.length} movimientos revisados.${aplicados ? ` ${aplicados} ${aplicados === 1 ? 'gasto categorizado' : 'gastos categorizados'} con tus reglas.` : ''}`);
     const nuevo = candidatosAhora().find((c) => !conocidos.has(c.movimiento.id));
     if (nuevo && !document.querySelector('dialog[open]')) abrirRevision();
   } catch (e) {

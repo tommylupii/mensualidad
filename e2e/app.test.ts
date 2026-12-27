@@ -142,6 +142,7 @@ suite('app en el navegador', () => {
     try {
       await conectar(p);
       await ir(p, 'movs');
+      await p.waitForFunction(() => [...document.querySelectorAll('#lista .mov')].some((b) => b.textContent!.includes('Netflix')));
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Netflix')) as HTMLElement).click());
       await editar(p);
       await tocar(p, '#hoja', 'Suscripciones');
@@ -503,8 +504,10 @@ suite('app en el navegador', () => {
     await llenarMeta(p, 'Viaje', monto, fechaTexto(1));
     await p.keyboard.press('Enter');
   };
-  const abrirMovimiento = (p: Page, rotulo: string) =>
-    p.$$eval('#lista .mov', (bs, t) => (bs.find((b) => b.textContent!.includes(t)) as HTMLElement).click(), rotulo);
+  const abrirMovimiento = async (p: Page, rotulo: string) => {
+    await p.waitForFunction((t) => [...document.querySelectorAll('#lista .mov')].some((b) => b.textContent!.includes(t)), {}, rotulo);
+    await p.$$eval('#lista .mov', (bs, t) => (bs.find((b) => b.textContent!.includes(t)) as HTMLElement).click(), rotulo);
+  };
 
   const editar = (p: Page) => tocar(p, '#hoja', 'Editar');
 
@@ -528,6 +531,105 @@ suite('app en el navegador', () => {
       await abrirMovimiento(p, 'Netflix');
       expect(await p.$$eval('#hoja .ficha', (e) => e.length)).toBe(0);
       expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  const CENA = pago(16, 2, { description: 'Cena amigos', transaction_amount: 1000 });
+  const marcarDeuda = async (p: Page, quien: string, lado = 'Yo debo') => {
+    await abrirMovimiento(p, 'Cena amigos');
+    await editar(p);
+    await tocar(p, '#hoja', 'Marcar como deuda');
+    await tocar(p, '#hoja-deuda', lado);
+    await p.type('#hoja-deuda input[type="text"]', quien);
+    await p.keyboard.press('Enter');
+    await cerrada(p, 'hoja-deuda');
+  };
+
+  it('deudas: se marca un gasto como deuda, se ve en el resumen y se devuelve en partes y entera', async () => {
+    const { p, problemas, cerrar } = await abrir([CENA]);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-deudas')).toBe(false);
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Cena amigos');
+      expect(await texto(p, '#hoja')).not.toContain('Deuda');
+      await editar(p);
+      await tocar(p, '#hoja', 'Marcar como deuda');
+      await p.focus('#hoja-deuda input[type="text"]');
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-deuda .error')).toContain('nombre de la persona');
+      await p.type('#hoja-deuda input[type="text"]', 'Ana');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-deuda');
+      expect(await texto(p, '#estado')).toContain('Deuda guardada');
+      expect(await texto(p, '#hoja')).toContain('Le debés');
+      await tocar(p, '#hoja', 'Listo');
+      expect(await texto(p, '#hoja')).toContain('Ana');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'resumen');
+      expect(await texto(p, '#resumen-deudas-texto')).toMatch(/^Debés \$\s?1\.000$/);
+      await p.click('#resumen-deudas-ver');
+      expect(await texto(p, '#hoja-deudas')).toContain('Ana');
+      await tocar(p, '#hoja-deudas', 'Ana');
+      await tocar(p, '#hoja-deudas', 'Devuelta parcial');
+      await p.type('#hoja-deudas form input', '400');
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-deudas')).toContain('Debés $\u00a0600 de $\u00a01.000');
+      expect(await texto(p, '#hoja-deudas')).toContain('Devolviste');
+      await tocar(p, '#hoja-deudas', 'Devuelta parcial');
+      await p.type('#hoja-deudas form input', '9999');
+      await p.keyboard.press('Enter');
+      expect(await texto(p, '#hoja-deudas .error')).toContain('más de lo que falta');
+      await tocar(p, '#hoja-deudas', 'Devuelta entera');
+      expect(await texto(p, '#hoja-deudas')).toContain('No hay deudas pendientes');
+      await p.keyboard.press('Escape');
+      expect(await visible(p, '#resumen-deudas')).toBe(false);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('deudas: un traspaso parecido a lo que debés se sugiere, y se puede aceptar o rechazar', async () => {
+    const { p, problemas, cerrar } = await abrir([CENA, RESERVA]);
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await marcarDeuda(p, 'Ana');
+      await p.keyboard.press('Escape');
+      await ir(p, 'resumen');
+      expect(await texto(p, '#resumen-devoluciones-texto')).toContain('1 traspaso parece una devolución');
+      await p.click('#resumen-devoluciones-ver');
+      expect(await texto(p, '#hoja-deudas')).toContain('Posibles devoluciones');
+      expect(await texto(p, '#hoja-deudas')).toContain('Reserva viaje');
+      await tocar(p, '#hoja-deudas', 'No lo es');
+      expect(await texto(p, '#hoja-deudas')).not.toContain('Posibles devoluciones');
+      await p.keyboard.press('Escape');
+      expect(await visible(p, '#resumen-devoluciones')).toBe(false);
+      expect(await visible(p, '#resumen-deudas')).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('deudas: al aceptar la sugerencia la deuda queda saldada con ese movimiento', async () => {
+    const { p, cerrar } = await abrir([CENA, RESERVA]);
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await marcarDeuda(p, 'Ana', 'Me deben');
+      await p.keyboard.press('Escape');
+      await ir(p, 'resumen');
+      await p.click('#resumen-devoluciones-ver');
+      await tocar(p, '#hoja-deudas', 'Es una devolución');
+      expect(await texto(p, '#hoja-deudas')).toContain('No hay deudas pendientes');
+      await p.keyboard.press('Escape');
+      expect(await visible(p, '#resumen-deudas')).toBe(false);
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Cena amigos');
+      expect(await texto(p, '#hoja')).toContain('Cobrada a Ana');
     } finally { await cerrar(); }
   });
 

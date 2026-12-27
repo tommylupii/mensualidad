@@ -662,6 +662,44 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('conteo: Empezar de cero pone el Resumen en cero desde ahora, o desde un movimiento, y se puede volver', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      const gastos = () => texto(p, '#resumen-gastos');
+      const antes = await gastos();
+      expect(antes).not.toMatch(/^\$\s?0$/);
+      await p.click('#resumen-reiniciar');
+      expect(await texto(p, '#hoja-conteo')).toContain('No se borra ningún movimiento');
+      await tocar(p, '#hoja-conteo', 'Desde ahora');
+      await cerrada(p, 'hoja-conteo');
+      expect(await gastos()).toMatch(/^\$\s?0$/);
+      expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');
+      expect(await texto(p, '#resumen-reiniciar')).toContain('Cambiar el inicio');
+      await ir(p, 'movs');
+      expect(await p.$$eval('#lista .mov', (bs) => bs.length)).toBeGreaterThan(5);
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'resumen');
+      expect(await gastos()).toMatch(/^\$\s?0$/);
+
+      await p.click('#resumen-reiniciar');
+      await tocar(p, '#hoja-conteo', 'Volver a contar');
+      await cerrada(p, 'hoja-conteo');
+      expect(await gastos()).toBe(antes);
+      expect(await texto(p, '#resumen-comparacion')).not.toContain('Contando desde');
+
+      await p.click('#resumen-reiniciar');
+      await p.$$eval('#hoja-conteo .fila-boton', (bs) => (bs[0] as HTMLElement).click());
+      await cerrada(p, 'hoja-conteo');
+      expect(await texto(p, '#estado')).toContain('desde ese movimiento');
+      expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('el mensaje de estado se borra al cambiar de pestaña y solo, pasado un rato', async () => {
     const { p, cerrar } = await abrir();
     try {

@@ -285,3 +285,7 @@ button.regla-enlace { display: block; margin-top: 12px; text-align: left; paddin
 .devolucion form { margin-top: 8px; }
 .devolucion .pago { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 dialog#hoja-deudas { max-height: 85vh; overflow-y: auto; }
+
+dialog#hoja-conteo { max-height: 85vh; overflow-y: auto; }
+
+.fila-boton span small { display: block; }

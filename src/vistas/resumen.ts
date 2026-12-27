@@ -1,13 +1,14 @@
 import { app } from '../contexto';
 import * as bd from '../db';
-import { $, crear, nombreMes, plata, plataCorta, svg } from '../dom';
+import { $, crear, fechaYHora, nombreMes, plata, plataCorta, svg } from '../dom';
 import {
-  cuenta, esGastoPendiente, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
+  cuenta, desdeConteo, esGastoPendiente, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
   sumarPeriodo, totales,
 } from '../logica';
 import { abrirDetalle } from './detalle';
 import { candidatosAhora } from './detalle-aporte';
 import { abrirRevision } from './revision';
+import { abrirConteo } from './conteo';
 import { filaMovimiento } from './fila';
 import { dibujarPresupuesto } from './presupuesto';
 
@@ -16,6 +17,7 @@ export function iniciarResumen(alCategorizar: () => void, alVerTodos: () => void
   $('resumen-ver-todos').onclick = alVerTodos;
   $('resumen-presupuesto-pista').onclick = () => app.irA('ajustes');
   $('resumen-revisar').onclick = abrirRevision;
+  $('resumen-reiniciar').onclick = abrirConteo;
 }
 
 export function dibujarResumen() {
@@ -24,7 +26,9 @@ export function dibujarResumen() {
   const nombres = new Map(bd.listarCategorias(app.db).map((c) => [c.id, c.nombre]));
   const ahora = new Date();
   const mes = mesDe(ahora.toISOString());
-  const delMes = todos.filter((m) => mesDe(m.fecha) === mes);
+  const pivote = desdeConteo(bd.leer(app.db, 'conteo_desde'), ahora);
+  const contados = pivote ? todos.filter((m) => Date.parse(m.fecha) >= pivote.getTime()) : todos;
+  const delMes = contados.filter((m) => mesDe(m.fecha) === mes);
 
   $('resumen-mes').textContent = nombreMes(ahora);
 
@@ -37,9 +41,11 @@ export function dibujarResumen() {
   $('resumen-gastos').textContent = plataCorta(t.gastos, principal);
 
   const inicio = inicioPeriodo('mes', ahora);
-  const gastos = gastosDe(todos, yo, principal);
+  const gastos = gastosDe(contados, yo, principal);
   const { actual: hastaHoy, previo } = gastoMesYMesPrevio(gastos, ahora);
-  $('resumen-comparacion').textContent = previo === 0 ? 'Sin gastos el mes anterior para comparar'
+  $('resumen-reiniciar').textContent = pivote ? 'Cambiar el inicio del conteo…' : 'Empezar de cero…';
+  $('resumen-comparacion').textContent = pivote ? `Contando desde el ${fechaYHora(pivote, { day: 'numeric', month: 'short' })}`
+    : previo === 0 ? 'Sin gastos el mes anterior para comparar'
     : hastaHoy === previo ? 'Gastos iguales a esta altura del mes anterior'
     : `Gastos: ${Math.round(Math.abs(hastaHoy - previo) / previo * 100)}% ${hastaHoy > previo ? 'más' : 'menos'} que a esta altura del mes anterior`;
 
@@ -49,7 +55,7 @@ export function dibujarResumen() {
   $('resumen-pendientes-texto').textContent = pendientes === 1
     ? '1 gasto sin categoría' : `${pendientes} gastos sin categoría`;
 
-  const hayPresupuesto = dibujarPresupuesto('resumen-presupuesto', 'resumen-presupuesto-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
+  const hayPresupuesto = dibujarPresupuesto('resumen-presupuesto', 'resumen-presupuesto-titulo', gastosDe(contados, yo, 'ARS'), nombres, inicio);
   $('resumen-presupuesto-pista').hidden = hayPresupuesto;
 
   const posibles = candidatosAhora().length;

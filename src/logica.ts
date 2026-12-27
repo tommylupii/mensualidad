@@ -281,3 +281,10 @@ export function montoACentavos(texto: string): number | null {
   const centavos = Math.round(Number(t) * 100);
   return centavos > 0 && Number.isSafeInteger(centavos) ? centavos : null;
 }
+
+export function desdeConteo(valor: string, ahora: Date): Date | null {
+  const t = Date.parse(valor);
+  if (!valor || !Number.isFinite(t)) return null;
+  const pivote = new Date(t);
+  return pivote >= inicioPeriodo('mes', ahora) && pivote <= ahora ? pivote : null;
+}

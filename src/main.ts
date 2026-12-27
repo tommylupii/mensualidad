@@ -10,6 +10,7 @@ import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
 import { dibujarReglas, iniciarReglas } from './vistas/reglas';
 import { dibujarDeudas, iniciarDeudas } from './vistas/deudas';
+import { iniciarConteo } from './vistas/conteo';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
@@ -64,6 +65,7 @@ async function iniciar() {
   iniciarRevision();
   iniciarReglas();
   iniciarDeudas();
+  iniciarConteo();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;

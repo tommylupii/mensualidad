@@ -149,6 +149,7 @@ suite('app en el navegador', () => {
       await cerrada(p, 'hoja');
       expect(await p.$$eval('#lista .mov', (bs) => bs.find((b) => b.textContent!.includes('Netflix'))!.textContent)).toContain('Suscripciones');
 
+      await p.waitForFunction(() => [...document.querySelectorAll('#lista .mov')].some((b) => b.textContent!.includes('Sueldo')));
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Sueldo')) as HTMLElement).click());
       await editar(p);
       await tocar(p, '#hoja .segmentos', 'Traspaso');
@@ -889,7 +890,7 @@ suite('app en el navegador', () => {
       await editar(p);
       expect(await texto(p, '#hoja')).toContain('Registrado como aporte a Viaje');
       await tocar(p, '#hoja', 'Quitar de la meta');
-      expect(await texto(p, '#hoja')).toContain('Parece un aporte');
+      expect(await texto(p, '#hoja')).not.toContain('Registrado como aporte');
       await p.keyboard.press('Escape');
       await ir(p, 'resumen');
       expect(await visible(p, '#resumen-aportes')).toBe(true);
@@ -1048,11 +1049,15 @@ suite('app en el navegador', () => {
 
       await ir(p, 'movs');
       await abrirMovimiento(p, 'Reserva viaje');
+      expect(await p.$$eval('#hoja .ficha', (e) => e.length)).toBe(0);
+      await tocar(p, '#hoja', '¿Esto puede ser un aporte?');
+      expect(await texto(p, '#hoja-revision')).toContain('Elegí la meta');
+      expect(await texto(p, '#hoja-revision')).not.toContain('coincide');
+      await tocar(p, '#hoja-revision', 'Viaje');
+      await cerrada(p, 'hoja-revision');
+      expect(await texto(p, '#hoja')).toContain('Viaje');
+      expect(await texto(p, '#hoja')).not.toContain('¿Esto puede ser un aporte?');
       await editar(p);
-      expect(await texto(p, '#hoja')).toContain('Si fue un aporte, elegí a qué meta');
-      expect(await texto(p, '#hoja')).not.toContain('coincide');
-      expect(await texto(p, '#hoja')).not.toContain('No es un aporte');
-      await tocar(p, '#hoja', 'Viaje');
       expect(await texto(p, '#hoja')).toContain('Registrado como aporte a Viaje');
       await p.keyboard.press('Escape');
       await ir(p, 'metas');

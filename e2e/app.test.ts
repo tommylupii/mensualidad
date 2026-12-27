@@ -143,13 +143,16 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'movs');
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Netflix')) as HTMLElement).click());
+      await editar(p);
       await tocar(p, '#hoja', 'Suscripciones');
-      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
       expect(await p.$$eval('#lista .mov', (bs) => bs.find((b) => b.textContent!.includes('Netflix'))!.textContent)).toContain('Suscripciones');
 
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Sueldo')) as HTMLElement).click());
+      await editar(p);
       await tocar(p, '#hoja .segmentos', 'Traspaso');
-      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      await p.keyboard.press('Escape');
 
       await recargar(p);
       await estado(p, 'Sincronizado');
@@ -253,8 +256,9 @@ suite('app en el navegador', () => {
 
       await ir(p, 'movs');
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
+      await editar(p);
       await tocar(p, '#hoja', 'Ocio');
-      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      await p.keyboard.press('Escape');
 
       await ir(p, 'ajustes');
       await tocar(p, '#cats', 'Ocio');
@@ -308,8 +312,9 @@ suite('app en el navegador', () => {
 
       await ir(p, 'movs');
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
+      await editar(p);
       await tocar(p, '#hoja', 'Ocio');
-      await p.$eval('#hoja .secundario', (b) => (b as HTMLElement).click());
+      await p.keyboard.press('Escape');
       await ir(p, 'ajustes');
       await tocar(p, '#cats', 'Ocio');
       await p.$eval('#hoja-categoria label input', (i) => { (i as HTMLInputElement).value = '2000'; });
@@ -500,6 +505,31 @@ suite('app en el navegador', () => {
   const abrirMovimiento = (p: Page, rotulo: string) =>
     p.$$eval('#lista .mov', (bs, t) => (bs.find((b) => b.textContent!.includes(t)) as HTMLElement).click(), rotulo);
 
+  const editar = (p: Page) => tocar(p, '#hoja', 'Editar');
+
+  it('el detalle se abre en solo lectura y los controles aparecen al tocar Editar', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Netflix');
+      expect(await texto(p, '#hoja')).toContain('Sin categoría');
+      expect(await p.$$eval('#hoja .ficha, #hoja .segmentos', (e) => e.length)).toBe(0);
+      await editar(p);
+      expect(await p.$$eval('#hoja .ficha', (e) => e.length)).toBeGreaterThan(5);
+      await tocar(p, '#hoja', 'Suscripciones');
+      await tocar(p, '#hoja', 'Listo');
+      expect(await p.$$eval('#hoja .ficha', (e) => e.length)).toBe(0);
+      expect(await texto(p, '#hoja')).toContain('Suscripciones');
+      expect(await visible(p, '#hoja')).toBe(true);
+      await tocar(p, '#hoja', 'Cerrar');
+      expect(await visible(p, '#hoja')).toBe(false);
+      await abrirMovimiento(p, 'Netflix');
+      expect(await p.$$eval('#hoja .ficha', (e) => e.length)).toBe(0);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('el mensaje de estado se borra al cambiar de pestaña y solo, pasado un rato', async () => {
     const { p, cerrar } = await abrir();
     try {
@@ -571,6 +601,7 @@ suite('app en el navegador', () => {
       expect(ultimo).toBeLessThanOrEqual(390 - 28);
 
       await abrirMovimiento(p, 'Gimnasio');
+      await editar(p);
       expect(await alcanza('#hoja .segmentos button', 6)).toBe(true);
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
@@ -666,6 +697,7 @@ suite('app en el navegador', () => {
       expect((await categoriaDe(p, 'Café Martínez')).join()).toContain('Sin categoría');
 
       await abrirMovimiento(p, 'SUPERMERCADO');
+      await editar(p);
       await tocar(p, '#hoja', 'Ocio');
       await p.keyboard.press('Escape');
       await p.click('#sincronizar');
@@ -683,6 +715,7 @@ suite('app en el navegador', () => {
       await ir(p, 'movs');
       expect((await categoriaDe(p, 'Supermercado Día')).every((s) => s.includes('Sin categoría'))).toBe(true);
       await abrirMovimiento(p, 'Supermercado Día');
+      await editar(p);
       await tocar(p, '#hoja', 'Supermercado');
       await p.keyboard.press('Escape');
       expect((await categoriaDe(p, 'Supermercado Día')).every((s) => s.includes('Supermercado'))).toBe(true);
@@ -743,7 +776,7 @@ suite('app en el navegador', () => {
       await ir(p, 'movs');
       expect((await p.$$eval('#lista .mov-titulo', (t) => t.map((x) => x.textContent))).filter((x) => x === 'Súper Día').length).toBeGreaterThan(0);
       await abrirMovimiento(p, 'Súper Día');
-      expect(await texto(p, '#hoja')).toContain('Regla: siempre en Supermercado · se muestra como Súper Día');
+      expect(await texto(p, '#hoja')).toContain('siempre en Supermercado · se muestra como Súper Día');
       await p.keyboard.press('Escape');
 
       await recargar(p);
@@ -768,6 +801,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'movs');
       await abrirMovimiento(p, 'Gimnasio');
+      await editar(p);
       expect(await texto(p, '#hoja')).toContain('Crear una regla para este comercio');
       await tocar(p, '#hoja', 'Crear una regla');
       await p.keyboard.press('Enter');
@@ -851,6 +885,8 @@ suite('app en el navegador', () => {
       await recargar(p);
       await ir(p, 'movs');
       await abrirMovimiento(p, 'Reserva viaje');
+      expect(await texto(p, '#hoja')).toContain('Viaje');
+      await editar(p);
       expect(await texto(p, '#hoja')).toContain('Registrado como aporte a Viaje');
       await tocar(p, '#hoja', 'Quitar de la meta');
       expect(await texto(p, '#hoja')).toContain('Parece un aporte');
@@ -979,6 +1015,7 @@ suite('app en el navegador', () => {
 
       await ir(p, 'movs');
       await abrirMovimiento(p, 'Reserva viaje');
+      await editar(p);
       expect(await texto(p, '#hoja')).toContain('Marcaste este traspaso como no aporte');
       await tocar(p, '#hoja', 'Volver a preguntar');
       await p.keyboard.press('Escape');
@@ -1011,6 +1048,7 @@ suite('app en el navegador', () => {
 
       await ir(p, 'movs');
       await abrirMovimiento(p, 'Reserva viaje');
+      await editar(p);
       expect(await texto(p, '#hoja')).toContain('Si fue un aporte, elegí a qué meta');
       expect(await texto(p, '#hoja')).not.toContain('coincide');
       expect(await texto(p, '#hoja')).not.toContain('No es un aporte');

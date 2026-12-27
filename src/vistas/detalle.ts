@@ -3,7 +3,8 @@ import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
 import { claveDescripcion, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
 import { obtenerRegla } from '../dbreglas';
-import { seccionAporte, textoAporte } from './detalle-aporte';
+import { puedeSerAporte, seccionAporte, textoAporte } from './detalle-aporte';
+import { abrirRevisionDe } from './revision';
 import { abrirReglaEditor, resumenRegla } from './reglas';
 import { textoMonto } from './fila';
 
@@ -61,13 +62,21 @@ function pintar() {
     const aporte = tipo === 'traspaso' ? textoAporte(m) : null;
     if (aporte) fila('Meta de ahorro', aporte);
     if (claveDescripcion(m.descripcion) && obtenerRegla(app.db, m.descripcion)) fila('Regla', resumenRegla(m.descripcion).replace(/^Regla: /, ''));
+    const sugerir = tipo === 'traspaso' && puedeSerAporte(m, yo);
+    const botones: Node[] = [];
+    if (sugerir) {
+      const aporte = crear('button', '¿Esto puede ser un aporte?');
+      aporte.className = 'boton';
+      aporte.onclick = () => abrirRevisionDe(m.id);
+      botones.push(aporte);
+    }
     const editar = crear('button', 'Editar');
-    editar.className = 'boton';
+    editar.className = sugerir ? 'boton secundario' : 'boton';
     editar.onclick = () => { editando = true; pintar(); };
     const cerrar = crear('button', 'Cerrar');
     cerrar.className = 'boton secundario';
     cerrar.onclick = () => hoja.close();
-    hoja.replaceChildren(cabecera, datos, editar, cerrar);
+    hoja.replaceChildren(cabecera, datos, ...botones, editar, cerrar);
     return;
   }
 
@@ -105,7 +114,7 @@ function pintar() {
     partes.push(crear('h3', 'Categoría'), fichas);
   }
 
-  if (tipo === 'traspaso') partes.push(...seccionAporte(m, yo, cambiar));
+  if (tipo === 'traspaso') partes.push(...seccionAporte(m, cambiar));
 
   if (claveDescripcion(m.descripcion)) {
     const regla = crear('button', resumenRegla(m.descripcion));

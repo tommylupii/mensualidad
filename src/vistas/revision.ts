@@ -22,6 +22,15 @@ export function abrirRevision() {
   if (!hoja.open) hoja.showModal();
 }
 
+export function abrirRevisionDe(id: string) {
+  const hoja = $<HTMLDialogElement>('hoja-revision');
+  const sugeridas = candidatosAhora().find((c) => c.movimiento.id === id)?.sugerencias.map((s) => s.meta.id) ?? [];
+  cola = [{ id, sugeridas: new Set(sugeridas) }];
+  posicion = 0;
+  pintar();
+  if (!hoja.open) hoja.showModal();
+}
+
 export function iniciarRevision() {
   const hoja = $<HTMLDialogElement>('hoja-revision');
   hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });

@@ -2,14 +2,18 @@ import { app, guardando } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
 import { claveDescripcion, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
-import { seccionAporte } from './detalle-aporte';
+import { obtenerRegla } from '../dbreglas';
+import { seccionAporte, textoAporte } from './detalle-aporte';
 import { abrirReglaEditor, resumenRegla } from './reglas';
 import { textoMonto } from './fila';
 
 const ROTULOS: Record<Tipo, string> = { gasto: 'Gasto', ingreso: 'Ingreso', traspaso: 'Traspaso' };
 
+let editando = false;
+
 export function abrirDetalle(id: string) {
   const hoja = $<HTMLDialogElement>('hoja');
+  editando = false;
   hoja.dataset.id = id;
   pintar();
   if (!hoja.open) hoja.showModal();
@@ -43,6 +47,29 @@ function pintar() {
   const fecha = crear('p', `${fechaYHora(new Date(m.fecha), { weekday: 'long', day: 'numeric', month: 'long' })} · ${etiquetaOperacion(m.operacion)}`);
   fecha.className = 'suave';
   cabecera.append(titulo, fecha, importe);
+
+  if (!editando) {
+    const datos = crear('dl');
+    datos.className = 'detalle-datos';
+    const fila = (rotulo: string, valor: string) => {
+      const f = crear('div');
+      f.append(crear('dt', rotulo), crear('dd', valor));
+      datos.append(f);
+    };
+    fila('Tipo', ROTULOS[tipo]);
+    if (tipo === 'gasto') fila('Categoría', bd.listarCategorias(app.db).find((c) => c.id === m.categoria)?.nombre ?? 'Sin categoría');
+    const aporte = tipo === 'traspaso' ? textoAporte(m) : null;
+    if (aporte) fila('Meta de ahorro', aporte);
+    if (claveDescripcion(m.descripcion) && obtenerRegla(app.db, m.descripcion)) fila('Regla', resumenRegla(m.descripcion).replace(/^Regla: /, ''));
+    const editar = crear('button', 'Editar');
+    editar.className = 'boton';
+    editar.onclick = () => { editando = true; pintar(); };
+    const cerrar = crear('button', 'Cerrar');
+    cerrar.className = 'boton secundario';
+    cerrar.onclick = () => hoja.close();
+    hoja.replaceChildren(cabecera, datos, editar, cerrar);
+    return;
+  }
 
   const segmentos = crear('div');
   segmentos.className = 'segmentos';
@@ -89,7 +116,7 @@ function pintar() {
 
   const listo = crear('button', 'Listo');
   listo.className = 'boton secundario';
-  listo.onclick = () => hoja.close();
+  listo.onclick = () => { editando = false; pintar(); };
   partes.push(listo);
   hoja.replaceChildren(...partes);
 }

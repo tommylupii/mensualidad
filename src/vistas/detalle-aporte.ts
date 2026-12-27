@@ -11,6 +11,12 @@ export function candidatosAhora(): Candidato[] {
   return candidatos(bd.listar(app.db), yo, dm.listarMetas(app.db), dm.listarAportes(app.db), dm.listarDescartes(app.db), new Date());
 }
 
+export function textoAporte(m: Movimiento): string | null {
+  const vinculado = dm.listarAportes(app.db).find((a) => a.movimiento === m.id);
+  if (!vinculado) return null;
+  return dm.listarMetas(app.db).find((x) => x.id === vinculado.meta)?.nombre ?? 'Una meta';
+}
+
 export function seccionAporte(m: Movimiento, yo: string, cambiar: (accion: () => void) => void): Node[] {
   if (!cuenta(m) || m.moneda !== 'ARS' || centavosDe(m) <= 0) return [];
   const hoy = new Date();

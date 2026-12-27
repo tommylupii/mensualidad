@@ -1,8 +1,9 @@
 import { app, guardando } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
-import { etiquetaOperacion, iguales, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
+import { claveDescripcion, etiquetaOperacion, iguales, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
 import { seccionAporte } from './detalle-aporte';
+import { abrirReglaEditor, resumenRegla } from './reglas';
 import { textoMonto } from './fila';
 
 const ROTULOS: Record<Tipo, string> = { gasto: 'Gasto', ingreso: 'Ingreso', traspaso: 'Traspaso' };
@@ -87,6 +88,13 @@ function pintar() {
   }
 
   if (tipo === 'traspaso') partes.push(...seccionAporte(m, yo, cambiar));
+
+  if (claveDescripcion(m.descripcion)) {
+    const regla = crear('button', resumenRegla(m.descripcion));
+    regla.className = 'enlace regla-enlace';
+    regla.onclick = () => abrirReglaEditor(m.descripcion);
+    partes.push(regla);
+  }
 
   const listo = crear('button', 'Listo');
   listo.className = 'boton secundario';

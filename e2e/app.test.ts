@@ -646,6 +646,69 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  const categoriaDe = (p: Page, texto: string) =>
+    p.$$eval('#lista .mov', (bs, t) => bs.filter((b) => b.textContent!.includes(t)).map((b) => b.querySelector('.mov-sub')!.textContent!), texto);
+
+  it('reglas: se crean al categorizar, se aplican solas a lo nuevo al sincronizar y no pisan lo elegido a mano', async () => {
+    const extras: object[] = [];
+    const { p, problemas, cerrar } = await abrir(extras);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      expect(await texto(p, '#categorizar')).toContain('Recordar para los próximos gastos de «Supermercado Día»');
+      expect(await p.$eval('#categorizar .recordar input', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      await tocar(p, '#categorizar', 'Supermercado');
+      expect(await texto(p, '#categorizar')).toContain('regla guardada');
+      await p.keyboard.press('Escape');
+
+      extras.push(pago(20, 0, { description: 'SUPERMERCADO  día ' }), pago(21, 0, { description: 'Café Martínez' }));
+      await p.click('#sincronizar');
+      await estado(p, '1 gasto categorizado con tus reglas');
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'SUPERMERCADO')).join()).toContain('Supermercado');
+      expect((await categoriaDe(p, 'Café Martínez')).join()).toContain('Sin categoría');
+
+      await abrirMovimiento(p, 'SUPERMERCADO');
+      await tocar(p, '#hoja', 'Ocio');
+      await p.keyboard.press('Escape');
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado');
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'SUPERMERCADO')).join()).toContain('Ocio');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('reglas: con el interruptor apagado o después de deshacer no se guarda ninguna regla', async () => {
+    const extras: object[] = [];
+    const { p, cerrar } = await abrir(extras);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-categorizar');
+      await p.$eval('#categorizar .recordar input', (i) => (i as HTMLElement).click());
+      await tocar(p, '#categorizar', 'Supermercado');
+      expect(await texto(p, '#categorizar')).not.toContain('regla guardada');
+      await p.keyboard.press('Escape');
+
+      await p.click('#resumen-categorizar');
+      expect(await p.$eval('#categorizar .recordar input', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      await tocar(p, '#categorizar', 'Hogar');
+      expect(await texto(p, '#categorizar')).toContain('regla guardada');
+      await tocar(p, '#categorizar', 'Deshacer');
+      await p.keyboard.press('Escape');
+
+      extras.push(pago(22, 0, { description: 'Supermercado Día' }), pago(23, 0, { description: 'Café Martínez' }));
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado: ');
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(await texto(p, '#estado')).not.toContain('reglas');
+      await ir(p, 'movs');
+      expect((await categoriaDe(p, 'Café Martínez')).every((s) => s.includes('Sin categoría'))).toBe(true);
+    } finally { await cerrar(); }
+  });
+
   it('los movimientos muestran la hora, y el detalle la fecha completa con hora', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

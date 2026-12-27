@@ -1,19 +1,22 @@
 import { app, guardando } from '../contexto';
 import * as bd from '../db';
+import * as rg from '../dbreglas';
 import { $, crear, fechaYHora, plata } from '../dom';
-import { etiquetaOperacion, iguales, pendientes, siguientePendiente, tituloDe, type Tipo } from '../logica';
+import { claveDescripcion, etiquetaOperacion, iguales, pendientes, siguientePendiente, tituloDe, type Tipo } from '../logica';
 
 interface Accion { texto: string; deshacer: () => void }
 
 const omitidos = new Set<string>();
 let ultima: Accion | null = null;
 let aplicarIguales = true;
+let recordar = true;
 let totalInicial = 0;
 
 export function abrirCategorizar() {
   omitidos.clear();
   ultima = null;
   aplicarIguales = true;
+  recordar = true;
   totalInicial = pendientes(bd.listar(app.db), bd.leer(app.db, 'usuario')).length;
   const dialogo = $<HTMLDialogElement>('categorizar');
   pintar();
@@ -59,9 +62,18 @@ function pintar() {
     const previos = new Map(ids.map((id) => [id, todos.find((x) => x.id === id)!.tipoUsuario]));
 
     const registrar = (texto: string, deshacer: () => void) => { ultima = { texto, deshacer }; };
+    const clave = claveDescripcion(m.descripcion);
     const aplicarCategoria = (id: string, nombre: string) => {
-      guardando(() => bd.categorizarVarios(app.db, ids, id));
-      registrar(`${nombre}${ids.length > 1 ? ` · ${ids.length} gastos` : ''}`, () => bd.categorizarVarios(app.db, ids, null));
+      const previa = clave ? rg.obtenerRegla(app.db, m.descripcion) : null;
+      const crearRegla = recordar && clave !== '';
+      guardando(() => {
+        bd.categorizarVarios(app.db, ids, id);
+        if (crearRegla) rg.guardarRegla(app.db, m.descripcion, { categoria: id });
+      });
+      registrar(`${nombre}${ids.length > 1 ? ` · ${ids.length} gastos` : ''}${crearRegla ? ' · regla guardada' : ''}`, () => {
+        bd.categorizarVarios(app.db, ids, null);
+        if (crearRegla) rg.restablecerRegla(app.db, clave, previa);
+      });
     };
     const aplicarTipo = (tipo: Tipo) => {
       guardando(() => ids.forEach((id) => bd.clasificar(app.db, id, tipo)));
@@ -91,6 +103,17 @@ function pintar() {
         crear('span', `Aplicar también a ${similares.length} ${similares.length === 1 ? 'gasto igual' : 'gastos iguales'} (${plata(total, m.moneda)})`),
         check,
       );
+      partes.push(fila);
+    }
+
+    if (clave) {
+      const fila = crear('label');
+      fila.className = 'tarjeta fila recordar';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = recordar;
+      check.onchange = () => { recordar = check.checked; };
+      fila.append(crear('span', `Recordar para los próximos gastos de «${m.descripcion.trim()}»`), check);
       partes.push(fila);
     }
 

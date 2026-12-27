@@ -1,4 +1,4 @@
-import { app, guardando } from '../contexto';
+import { app, estado, guardando } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
 import { claveDescripcion, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
@@ -126,6 +126,18 @@ function pintar() {
     regla.onclick = () => abrirReglaEditor(m.descripcion);
     partes.push(regla);
   }
+
+  const eliminar = crear('button', 'Eliminar movimiento');
+  eliminar.className = 'peligro';
+  let seguro = false;
+  eliminar.onclick = () => {
+    if (!seguro) { seguro = true; eliminar.textContent = 'Tocá de nuevo para eliminarlo para siempre'; return; }
+    guardando(() => bd.eliminarMovimiento(app.db, m.id));
+    hoja.close();
+    app.refrescar();
+    estado('Movimiento eliminado.');
+  };
+  partes.push(eliminar);
 
   const listo = crear('button', 'Listo');
   listo.className = 'boton secundario';

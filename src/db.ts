@@ -7,7 +7,7 @@ import { claveDescripcion, cuenta, esGastoPendiente, normalizarTipo, tipoDe, typ
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 8;
+const VERSION = 9;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -42,6 +42,7 @@ export function preparar(db: Database): boolean {
     CREATE TABLE IF NOT EXISTS pagos_deuda (
     id TEXT PRIMARY KEY, deuda TEXT NOT NULL, fecha TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0), movimiento TEXT);
     CREATE UNIQUE INDEX IF NOT EXISTS pago_movimiento ON pagos_deuda(movimiento) WHERE movimiento IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS eliminados (id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS descartes_deuda (deuda TEXT NOT NULL, movimiento TEXT NOT NULL, PRIMARY KEY (deuda, movimiento));`);
   const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
   if (version >= VERSION) return false;
@@ -60,7 +61,36 @@ export function preparar(db: Database): boolean {
   return true;
 }
 
-export function guardar(db: Database, movs: Movimiento[]) {
+export function listarEliminados(db: Database): Set<string> {
+  const st = db.prepare('SELECT id FROM eliminados');
+  const ids = new Set<string>();
+  while (st.step()) ids.add(String(st.getAsObject().id));
+  st.free();
+  return ids;
+}
+
+export function eliminarMovimiento(db: Database, id: string) {
+  db.run('BEGIN');
+  try {
+    db.run('INSERT OR IGNORE INTO eliminados VALUES (?)', [id]);
+    db.run('DELETE FROM movimientos WHERE id=?', [id]);
+    db.run('UPDATE aportes SET movimiento=NULL WHERE movimiento=?', [id]);
+    db.run('UPDATE pagos_deuda SET movimiento=NULL WHERE movimiento=?', [id]);
+    db.run('DELETE FROM descartes WHERE movimiento=?', [id]);
+    db.run('DELETE FROM descartes_deuda WHERE movimiento=?', [id]);
+    db.run('DELETE FROM pagos_deuda WHERE deuda IN (SELECT id FROM deudas WHERE movimiento=?)', [id]);
+    db.run('DELETE FROM descartes_deuda WHERE deuda IN (SELECT id FROM deudas WHERE movimiento=?)', [id]);
+    db.run('DELETE FROM deudas WHERE movimiento=?', [id]);
+    db.run('COMMIT');
+  } catch (e) {
+    db.run('ROLLBACK');
+    throw e;
+  }
+}
+
+export function guardar(db: Database, todos: Movimiento[]) {
+  const fuera = listarEliminados(db);
+  const movs = fuera.size ? todos.filter((m) => !fuera.has(m.id)) : todos;
   const cambios = COLUMNAS.filter((c) => c !== 'id' && c !== 'tipoUsuario' && c !== 'categoria')
     .map((c) => `${c}=excluded.${c}`).join(', ');
   const st = db.prepare(`INSERT INTO movimientos (${COLUMNAS.join(',')})
@@ -246,9 +276,9 @@ export function escribir(db: Database, clave: string, valor: string) {
 export function exportar(db: Database): string {
   const topes = [...listarTopes(db)].map(([categoria, centavos]) => ({ categoria, centavos }));
   return JSON.stringify({
-    app: 'mensualidad', version: 7, categorias: listarCategorias(db), topes, metas: listarMetas(db),
+    app: 'mensualidad', version: 8, categorias: listarCategorias(db), topes, metas: listarMetas(db),
     aportes: listarAportes(db), descartes: [...listarDescartes(db)], reglas: listarReglas(db),
-    deudas: listarDeudas(db), pagosDeuda: listarPagos(db), descartesDeuda: [...listarDescartesDeuda(db)], movimientos: listarCrudos(db),
+    deudas: listarDeudas(db), pagosDeuda: listarPagos(db), descartesDeuda: [...listarDescartesDeuda(db)], eliminados: [...listarEliminados(db)], movimientos: listarCrudos(db),
   });
 }
 
@@ -281,6 +311,9 @@ export function importar(db: Database, texto: string): number {
     throw new Error('El archivo no es una copia de Mensualidad.');
   }
   const movs = copia.movimientos.map(aMovimiento);
+  for (const id of (Array.isArray(copia.eliminados) ? copia.eliminados : []) as unknown[]) {
+    if (typeof id === 'string') eliminarMovimiento(db, id);
+  }
   const categorias: Categoria[] = Array.isArray(copia.categorias)
     ? copia.categorias.filter((c: any) => typeof c?.id === 'string' && typeof c.nombre === 'string')
     : [];

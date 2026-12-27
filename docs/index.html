@@ -13,8 +13,8 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-B6XHhFUy.js"></script>
-  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-Dxh1PGqc.css">
+  <script type="module" crossorigin src="/mensualidad/assets/index-C4-GuNpo.js"></script>
+  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-Bz3sDDn-.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
   <header id="cabecera">
@@ -35,6 +35,7 @@
         <div><small class="suave">Gastos</small><strong class="gasto" id="resumen-gastos"></strong></div>
       </div>
       <p class="suave" id="resumen-comparacion"></p>
+      <button id="resumen-reiniciar" class="enlace">Empezar de cero…</button>
     </section>
 
     <section id="resumen-avisos" class="tarjeta avisos" hidden>
@@ -155,6 +156,7 @@
   <dialog id="hoja-aporte" class="hoja-formulario" aria-label="Aportes a la meta"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
+  <dialog id="hoja-conteo" class="hoja-formulario" aria-label="Empezar de cero"></dialog>
   <dialog id="hoja-deuda" class="hoja-formulario" aria-label="Deuda"></dialog>
   <dialog id="hoja-deudas" class="hoja-formulario" aria-label="Deudas"></dialog>
   <dialog id="hoja-revision" class="hoja-formulario" aria-label="Revisar traspaso"></dialog>

@@ -633,6 +633,35 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('eliminar: se confirma con un segundo toque, desaparece y la sincronización no lo trae de vuelta', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      const hay = () => p.$$eval('#lista .mov', (bs) => bs.some((b) => b.textContent!.includes('Gimnasio')));
+      expect(await hay()).toBe(true);
+      await abrirMovimiento(p, 'Gimnasio');
+      expect(await texto(p, '#hoja')).not.toContain('Eliminar');
+      await editar(p);
+      await tocar(p, '#hoja', 'Eliminar movimiento');
+      expect(await visible(p, '#hoja')).toBe(true);
+      expect(await hay()).toBe(true);
+      await tocar(p, '#hoja', 'Tocá de nuevo');
+      await cerrada(p, 'hoja');
+      expect(await texto(p, '#estado')).toContain('Movimiento eliminado');
+      expect(await hay()).toBe(false);
+
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado');
+      expect(await hay()).toBe(false);
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'movs');
+      expect(await hay()).toBe(false);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('el mensaje de estado se borra al cambiar de pestaña y solo, pasado un rato', async () => {
     const { p, cerrar } = await abrir();
     try {

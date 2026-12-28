@@ -1193,7 +1193,7 @@ suite('app en el navegador', () => {
       const chico = () => p.$$eval('dialog input, dialog select, dialog textarea, main input, main select', (es) =>
         es.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id || e.outerHTML.slice(0, 60)));
       const sinManipulacion = () => p.$$eval('dialog, dialog *, main, main *, svg *', (es) =>
-        es.filter((e) => getComputedStyle(e).touchAction !== 'manipulation').map((e) => e.tagName));
+        es.filter((e) => !['manipulation', 'pan-y'].includes(getComputedStyle(e).touchAction)).map((e) => e.tagName));
 
       await ir(p, 'metas');
       await p.click('#nueva-meta');

@@ -186,7 +186,10 @@ dialog button.boton + button.boton { margin-top: 8px; }
 
 .tarjeta-hero { padding: 20px 16px 12px; text-align: center; background: var(--hero); }
 .tarjeta-hero p { margin: 0; }
-.tarjeta-hero .total { font-size: 46px; line-height: 1.1; margin-top: 2px; }
+.tarjeta-hero .total { font-size: 46px; line-height: 1.1; margin-top: 2px; white-space: nowrap; }
+.tarjeta-hero .total[data-tamano="largo"] { font-size: 38px; }
+.tarjeta-hero .total[data-tamano="muy-largo"] { font-size: 30px; }
+.tarjeta-hero .dos strong { max-width: 100%; white-space: nowrap; }
 .tarjeta-hero .dos { display: flex; gap: 10px; margin: 16px 0 10px; }
 .tarjeta-hero .dos > div { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-radius: 14px; background: color-mix(in srgb, var(--tarjeta) 55%, transparent); }
 .tarjeta-hero .dos strong { font-size: 19px; font-variant-numeric: tabular-nums; }

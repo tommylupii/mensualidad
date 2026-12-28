@@ -888,6 +888,19 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('un ahorro enorme no desborda ni salta de línea en el Resumen', async () => {
+    const { p, problemas, cerrar } = await abrir([pago(99, 1, { description: 'Premio', payer_id: 222, collector_id: 111, operation_type: 'money_transfer', transaction_amount: 98765432123 })]);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      const medida = await p.$eval('#resumen-ahorro', (e) => ({ ancho: e.scrollWidth, visible: e.clientWidth, alto: e.getBoundingClientRect().height, fuente: parseFloat(getComputedStyle(e).fontSize), texto: e.textContent, tamano: (e as HTMLElement).dataset.tamano }));
+      expect(medida.tamano).toBe('muy-largo');
+      expect(medida.ancho).toBeLessThanOrEqual(medida.visible);
+      expect(medida.alto).toBeLessThan(medida.fuente * 1.5);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('ajustes: el interruptor de empezar de cero cada mes cambia el Resumen y se recuerda', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

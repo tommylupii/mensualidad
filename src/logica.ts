@@ -69,6 +69,10 @@ export const tipoDe = (m: Movimiento, yo: string): Tipo => m.tipoUsuario ?? tipo
 
 export const cuenta = (m: Movimiento) => m.estado === 'approved';
 
+export function tamanoMonto(texto: string): 'normal' | 'largo' | 'muy-largo' {
+  return texto.length > 15 ? 'muy-largo' : texto.length > 11 ? 'largo' : 'normal';
+}
+
 export const esManual = (m: Movimiento) => m.fuente === 'manual';
 
 const dos = (n: number) => String(n).padStart(2, '0');

@@ -72,12 +72,21 @@
       <strong id="mes-rotulo"></strong>
       <button id="mes-siguiente" aria-label="Mes siguiente">›</button>
     </div>
+    <p id="alcance" class="suave alcance" hidden></p>
     <section id="totales"></section>
+    <div class="busqueda">
+      <input id="buscar" type="search" placeholder="Buscar por nombre o monto" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar movimientos">
+      <button id="filtros-abrir" class="ficha" aria-haspopup="dialog">Filtros</button>
+    </div>
     <div id="filtros" class="fichas" role="group" aria-label="Filtrar"></div>
     <h2 class="titulo-grupo titulo-con-accion">
       <span>Movimientos</span>
       <button id="nuevo-movimiento" aria-label="Anotar un movimiento a mano">+</button>
     </h2>
+    <div id="busqueda-aviso" class="busqueda-aviso" hidden>
+      <span id="busqueda-cuenta" class="suave"></span>
+      <button id="busqueda-limpiar" class="enlace">Limpiar</button>
+    </div>
     <div id="lista"></div>
   </main>
 
@@ -169,6 +178,7 @@
   <dialog id="hoja-aporte" class="hoja-formulario" aria-label="Aportes a la meta"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
+  <dialog id="hoja-filtros" class="hoja-formulario" aria-label="Filtros"></dialog>
   <dialog id="hoja-manual" class="hoja-formulario" aria-label="Movimiento a mano"></dialog>
   <dialog id="hoja-conteo" class="hoja-formulario" aria-label="Empezar de cero"></dialog>
   <dialog id="hoja-deuda" class="hoja-formulario" aria-label="Deuda"></dialog>

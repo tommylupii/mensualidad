@@ -1,20 +1,58 @@
 import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, etiquetaDia, nombreMes, plataCorta } from '../dom';
-import { agruparPorDia, cuenta, esGastoPendiente, mesDe, tipoDe, totales, type Movimiento } from '../logica';
+import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, esGastoPendiente, mesDe, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
 import { abrirDetalle } from './detalle';
 import { filaMovimiento } from './fila';
 
 type Filtro = 'todos' | 'gasto' | 'ingreso' | 'traspaso' | 'pendientes';
 
-const estado: { mes: string; filtro: Filtro } = { mes: mesDe(new Date().toISOString()), filtro: 'todos' };
+type Alcance = 'mes' | 'fechas' | 'todo';
+
+const LIMITE = 300;
+
+const estado: { mes: string; filtro: Filtro; texto: string; categoria: string | null; alcance: Alcance | null; desde: string; hasta: string } = {
+  mes: mesDe(new Date().toISOString()), filtro: 'todos', texto: '', categoria: null, alcance: null, desde: '', hasta: '',
+};
+
+const hayBusqueda = () => estado.texto.trim() !== '' || estado.categoria !== null || estado.desde !== '' || estado.hasta !== '';
+
+function alcanceActual(): Alcance {
+  if (estado.alcance) return estado.alcance;
+  if (estado.desde || estado.hasta) return 'fechas';
+  return hayBusqueda() ? 'todo' : 'mes';
+}
+
+function limpiarBusqueda() {
+  Object.assign(estado, { texto: '', categoria: null, alcance: null, desde: '', hasta: '' });
+  $<HTMLInputElement>('buscar').value = '';
+}
+
+const fechaCorta = (iso: string) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+function textoAlcance(): string {
+  const alcance = alcanceActual();
+  if (alcance === 'todo') return 'Todo el historial';
+  if (estado.desde && estado.hasta) return `Del ${fechaCorta(estado.desde)} al ${fechaCorta(estado.hasta)}`;
+  if (estado.desde) return `Desde el ${fechaCorta(estado.desde)}`;
+  if (estado.hasta) return `Hasta el ${fechaCorta(estado.hasta)}`;
+  return 'Todo el historial';
+}
 
 const mesComoFecha = (mes: string) => new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)) - 1, 1);
 const sumarMes = (mes: string, n: number) => mesDe(new Date(mesComoFecha(mes).getFullYear(), mesComoFecha(mes).getMonth() + n, 15).toISOString());
 
 export function iniciarMovimientos() {
-  $('mes-anterior').onclick = () => { estado.mes = sumarMes(estado.mes, -1); dibujarMovimientos(); };
-  $('mes-siguiente').onclick = () => { estado.mes = sumarMes(estado.mes, 1); dibujarMovimientos(); };
+  $('mes-anterior').onclick = () => { estado.mes = sumarMes(estado.mes, -1); estado.alcance = 'mes'; dibujarMovimientos(); };
+  $('mes-siguiente').onclick = () => { estado.mes = sumarMes(estado.mes, 1); estado.alcance = 'mes'; dibujarMovimientos(); };
+  $<HTMLInputElement>('buscar').oninput = (e) => { estado.texto = (e.target as HTMLInputElement).value; dibujarMovimientos(); };
+  $('busqueda-limpiar').onclick = () => { limpiarBusqueda(); dibujarMovimientos(); };
+  $('filtros-abrir').onclick = abrirFiltros;
+  const hoja = $<HTMLDialogElement>('hoja-filtros');
+  hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });
 }
 
 function pasaFiltro(m: Movimiento, yo: string) {
@@ -34,7 +72,16 @@ export function dibujarMovimientos() {
   $<HTMLButtonElement>('mes-anterior').disabled = estado.mes <= masViejo;
   $<HTMLButtonElement>('mes-siguiente').disabled = estado.mes >= actual;
 
-  const delMes = todos.filter((m) => mesDe(m.fecha) === estado.mes);
+  const alcance = alcanceActual();
+  const delAlcance = alcance === 'mes' ? todos.filter((m) => mesDe(m.fecha) === estado.mes)
+    : alcance === 'fechas' ? todos.filter((m) => enRango(m, estado.desde, estado.hasta)) : todos;
+  const delMes = delAlcance.filter((m) => coincideCategoria(m, estado.categoria) && coincideTexto(m, estado.texto));
+  $('vista-movs').querySelector('.selector')!.toggleAttribute('hidden', alcance !== 'mes');
+  const rotuloAlcance = $('alcance');
+  rotuloAlcance.hidden = alcance === 'mes';
+  rotuloAlcance.textContent = textoAlcance();
+  const activos = (estado.categoria !== null ? 1 : 0) + (estado.desde || estado.hasta ? 1 : 0) + (estado.alcance === 'todo' ? 1 : 0);
+  $('filtros-abrir').textContent = activos ? `Filtros (${activos})` : 'Filtros';
   const resumen = [...totales(delMes, yo)];
   $('totales').replaceChildren(...(resumen.length ? resumen : [['ARS', { ingresos: 0, gastos: 0, ahorro: 0 }] as const]).map(([moneda, t]) => {
     const tarjeta = crear('div');
@@ -59,7 +106,12 @@ export function dibujarMovimientos() {
     return b;
   }));
 
-  const visibles = delMes.filter((m) => pasaFiltro(m, yo));
+  const todosVisibles = delMes.filter((m) => pasaFiltro(m, yo));
+  const visibles = todosVisibles.slice(0, LIMITE);
+  const aviso = hayBusqueda() || alcance !== 'mes';
+  $('busqueda-aviso').hidden = !aviso;
+  $('busqueda-cuenta').textContent = todosVisibles.length === 1 ? '1 movimiento'
+    : todosVisibles.length > LIMITE ? `${todosVisibles.length} movimientos · se muestran los primeros ${LIMITE}` : `${todosVisibles.length} movimientos`;
   const grupos = agruparPorDia(visibles).flatMap((g) => {
     const titulo = crear('h2', etiquetaDia(g.dia));
     titulo.className = 'titulo-grupo';
@@ -68,5 +120,64 @@ export function dibujarMovimientos() {
     lista.append(...g.movimientos.map((m) => filaMovimiento(m, yo, nombres, () => abrirDetalle(m.id))));
     return [titulo, lista];
   });
-  $('lista').replaceChildren(...(grupos.length ? grupos : [Object.assign(crear('p', 'No hay movimientos para mostrar.'), { className: 'vacio' })]));
+  $('lista').replaceChildren(...(grupos.length ? grupos : [Object.assign(crear('p', aviso ? 'Ningún movimiento coincide con la búsqueda.' : 'No hay movimientos para mostrar.'), { className: 'vacio' })]));
+}
+
+function abrirFiltros() {
+  const hoja = $<HTMLDialogElement>('hoja-filtros');
+  const redibujar = () => { dibujarMovimientos(); pintar(); };
+
+  const pintar = () => {
+    const alcance = alcanceActual();
+    const segmentos = crear('div');
+    segmentos.className = 'segmentos';
+    segmentos.setAttribute('role', 'group');
+    segmentos.setAttribute('aria-label', 'Período');
+    for (const [texto, valor] of [['Mes', 'mes'], ['Fechas', 'fechas'], ['Todo', 'todo']] as [string, Alcance][]) {
+      const b = crear('button', texto);
+      b.setAttribute('aria-pressed', String(alcance === valor));
+      b.onclick = () => { estado.alcance = valor; if (valor !== 'fechas') { estado.desde = ''; estado.hasta = ''; } redibujar(); };
+      segmentos.append(b);
+    }
+    const partes: Node[] = [crear('h2', 'Filtros'), crear('h3', 'Período'), segmentos];
+
+    if (alcance === 'fechas') {
+      const rango = crear('div');
+      rango.className = 'rango';
+      for (const [rotulo, clave] of [['Desde', 'desde'], ['Hasta', 'hasta']] as const) {
+        const l = crear('label', rotulo);
+        l.className = 'etiqueta-campo';
+        const i = document.createElement('input');
+        i.type = 'date';
+        i.value = estado[clave];
+        i.onchange = () => { estado[clave] = i.value; estado.alcance = 'fechas'; dibujarMovimientos(); };
+        l.append(i);
+        rango.append(l);
+      }
+      partes.push(rango);
+    }
+
+    const fichas = crear('div');
+    fichas.className = 'fichas envuelta';
+    const ficha = (texto: string, valor: string | null) => {
+      const b = crear('button', texto);
+      b.className = 'ficha';
+      b.setAttribute('aria-pressed', String(estado.categoria === valor));
+      b.onclick = () => { estado.categoria = valor; redibujar(); };
+      return b;
+    };
+    fichas.append(ficha('Todas', null), ficha('Sin categoría', SIN_CATEGORIA), ...bd.listarCategorias(app.db).map((c) => ficha(c.nombre, c.id)));
+    partes.push(crear('h3', 'Categoría'), fichas);
+
+    const listo = crear('button', 'Listo');
+    listo.className = 'boton';
+    listo.onclick = () => hoja.close();
+    const limpiar = crear('button', 'Limpiar filtros y búsqueda');
+    limpiar.className = 'enlace';
+    limpiar.onclick = () => { limpiarBusqueda(); redibujar(); };
+    partes.push(limpiar, listo);
+    hoja.replaceChildren(...partes);
+  };
+  pintar();
+  if (!hoja.open) hoja.showModal();
 }

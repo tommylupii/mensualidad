@@ -46,7 +46,8 @@ export function dibujarResumen() {
   const gastos = gastosDe(contados, yo, principal);
   const { actual: hastaHoy, previo } = gastoMesYMesPrevio(gastos, ahora);
   $('resumen-reiniciar').textContent = pivote ? 'Cambiar el inicio del conteo…' : 'Empezar de cero…';
-  $('resumen-comparacion').textContent = pivote ? `Contando desde el ${fechaYHora(pivote, { day: 'numeric', month: 'short' })}`
+  $('resumen-comparacion').textContent = !mensual ? (pivote ? `Contando desde el ${fechaYHora(pivote, { day: 'numeric', month: 'short' })}` : 'Contando todo el historial')
+    : pivote ? `Contando desde el ${fechaYHora(pivote, { day: 'numeric', month: 'short' })}`
     : previo === 0 ? 'Sin gastos el mes anterior para comparar'
     : hastaHoy === previo ? 'Gastos iguales a esta altura del mes anterior'
     : `Gastos: ${Math.round(Math.abs(hastaHoy - previo) / previo * 100)}% ${hastaHoy > previo ? 'más' : 'menos'} que a esta altura del mes anterior`;
@@ -65,8 +66,9 @@ export function dibujarResumen() {
   $('resumen-aportes-texto').textContent = posibles === 1 ? '1 traspaso para revisar' : `${posibles} traspasos para revisar`;
   $('resumen-avisos').hidden = pendientes === 0 && posibles === 0;
 
-  const cats = porCategoria(gastos, inicio, sumarPeriodo('mes', inicio, 1)).slice(0, 5);
-  const totalMes = hastaHoy;
+  const cats = (mensual ? porCategoria(gastos, inicio, sumarPeriodo('mes', inicio, 1))
+    : porCategoria(gastos, new Date(0), new Date(ahora.getTime() + 1))).slice(0, 5);
+  const totalMes = mensual ? hastaHoy : gastos.reduce((a, g) => a + g.centavos, 0) / 100;
   $('resumen-categorias').replaceChildren(...(cats.length ? cats : []).map((c) => {
     const li = crear('li');
     li.className = 'fila-cat';

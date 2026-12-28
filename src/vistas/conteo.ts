@@ -67,6 +67,14 @@ export function abrirConteo() {
     volver.onclick = () => void fijar('', 'El Resumen cuenta todo el mes.');
     partes.push(volver);
   }
+  const buscar = crear('button', 'Elegir otro movimiento en Movimientos…');
+  buscar.className = 'enlace';
+  buscar.onclick = () => {
+    hoja.close();
+    document.querySelector<HTMLElement>('[data-vista="movs"]')?.click();
+    estado('Buscá el movimiento y tocá «Empezar a contar desde acá».');
+  };
+  partes.push(buscar);
   const cancelar = crear('button', 'Cancelar');
   cancelar.className = 'boton secundario';
   cancelar.onclick = () => hoja.close();

@@ -1,7 +1,7 @@
-import { app, estado, guardando } from '../contexto';
+import { app, estado, guardando, persistir } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
-import { claveDescripcion, esManual, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
+import { claveDescripcion, cuenta, desdeConteo, esManual, etiquetaOperacion, reinicioMensual, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
 import { abrirManual } from './manual';
 import { obtenerRegla } from '../dbreglas';
 import { seccionDeuda, textoDeudaDe } from './deudas';
@@ -78,10 +78,23 @@ function pintar() {
     const editar = crear('button', 'Editar');
     editar.className = sugerir ? 'boton secundario' : 'boton';
     editar.onclick = () => { editando = true; pintar(); };
+    const desdeAca = cuenta(m) && desdeConteo(m.fecha, new Date(), reinicioMensual(bd.leer(app.db, 'reinicio_mensual'))) !== null;
+    if (desdeAca) {
+      const contar = crear('button', 'Empezar a contar desde acá');
+      contar.className = 'boton secundario';
+      contar.onclick = async () => {
+        bd.escribir(app.db, 'conteo_desde', m.fecha);
+        await persistir().catch(() => undefined);
+        hoja.close();
+        app.refrescar();
+        estado('El Resumen cuenta desde ese movimiento.');
+      };
+      botones.push(editar, contar);
+    } else botones.push(editar);
     const cerrar = crear('button', 'Cerrar');
     cerrar.className = 'boton secundario';
     cerrar.onclick = () => hoja.close();
-    hoja.replaceChildren(cabecera, datos, ...botones, editar, cerrar);
+    hoja.replaceChildren(cabecera, datos, ...botones, cerrar);
     return;
   }
 

@@ -901,6 +901,26 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('el tema es siempre el nocturno, aunque el teléfono pida el claro', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+      await conectar(p);
+      await ir(p, 'resumen');
+      const colores = await p.evaluate(() => ({
+        fondo: getComputedStyle(document.body).backgroundColor,
+        texto: getComputedStyle(document.body).color,
+        tema: document.querySelector('meta[name="theme-color"]')!.getAttribute('content'),
+        boton: getComputedStyle(document.querySelector('#resumen-categorizar')!).backgroundColor,
+      }));
+      expect(colores.fondo).toBe('rgb(10, 10, 18)');
+      expect(colores.texto).toBe('rgb(244, 244, 251)');
+      expect(colores.tema).toBe('#0a0a12');
+      expect(colores.boton).toBe('rgb(198, 244, 50)');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('ajustes: el interruptor de empezar de cero cada mes cambia el Resumen y se recuerda', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

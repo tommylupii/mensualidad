@@ -2,13 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../src/estilo.css', import.meta.url), 'utf8');
-const bloque = (inicio: string) => {
-  const desde = css.indexOf(inicio);
-  return css.slice(desde, css.indexOf('}', desde));
-};
-const colores = (texto: string) => Object.fromEntries([...texto.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
-const claro = colores(bloque(':root {'));
-const oscuro = { ...claro, ...colores(bloque('@media (prefers-color-scheme: dark)')) };
+const raiz = /:root\s*\{([^}]*)\}/.exec(css)![1];
+const t = Object.fromEntries([...raiz.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
 
 const luz = (h: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
@@ -20,16 +15,25 @@ const contraste = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-const temas = { claro, oscuro };
-describe.each(Object.entries(temas))('contraste en modo %s', (_nombre, t) => {
+describe('tema nocturno único', () => {
+  it('no depende del tema del teléfono', () => {
+    expect(css).not.toContain('prefers-color-scheme');
+    expect(raiz).toContain('color-scheme: dark');
+  });
+
   it.each([
     ['texto', 'tarjeta'], ['texto', 'fondo'], ['suave', 'tarjeta'], ['suave', 'fondo'],
-    ['acento', 'tarjeta'], ['acento', 'fondo'], ['tinte-texto', 'tinte'], ['gasto', 'tarjeta'], ['ingreso', 'tarjeta'], ['aviso', 'tarjeta'],
+    ['acento', 'tarjeta'], ['acento', 'fondo'], ['tinte-texto', 'tinte'], ['gasto', 'tarjeta'], ['ingreso', 'tarjeta'],
+    ['aviso', 'tarjeta'], ['peligro', 'tarjeta'], ['gasto', 'fondo'], ['ingreso', 'fondo'],
   ])('%s sobre %s llega a 4,5:1', (texto, fondo) => {
     expect(contraste(t[texto], t[fondo])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('el texto blanco sobre los botones llega a 4,5:1', () => {
-    expect(contraste('#ffffff', t.boton)).toBeGreaterThanOrEqual(4.5);
+  it('el texto de los botones se lee sobre el color del botón (7:1)', () => {
+    expect(contraste(t['sobre-boton'], t.boton)).toBeGreaterThanOrEqual(7);
+  });
+
+  it('las barras de los gráficos se distinguen de su fondo (3:1)', () => {
+    expect(contraste(t.barra, t.tarjeta)).toBeGreaterThanOrEqual(3);
   });
 });

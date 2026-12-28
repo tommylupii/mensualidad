@@ -50,3 +50,18 @@ export const plataCorta = (n: number, moneda: string) => {
 };
 
 export const plataAuto = (n: number, moneda: string) => (Math.abs(n) >= 100 || Number.isInteger(n) ? plataCorta(n, moneda) : plata(n, moneda));
+
+export function crearVacio(texto: string, trazo: string): HTMLElement {
+  const caja = document.createElement('div');
+  caja.className = 'vacio vacio-grande';
+  const icono = document.createElement('span');
+  icono.className = 'vacio-icono';
+  icono.setAttribute('aria-hidden', 'true');
+  const dibujo = svg('svg', { viewBox: '0 0 24 24' });
+  dibujo.append(svg('path', { d: trazo }));
+  icono.append(dibujo);
+  const parrafo = document.createElement('p');
+  parrafo.textContent = texto;
+  caja.append(icono, parrafo);
+  return caja;
+}

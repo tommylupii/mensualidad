@@ -1,6 +1,6 @@
 import { app } from '../contexto';
 import * as bd from '../db';
-import { $, crear, etiquetaDia, nombreMes, plataCorta } from '../dom';
+import { $, crear, crearVacio, etiquetaDia, nombreMes, plataCorta } from '../dom';
 import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, esGastoPendiente, mesDe, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
 import { abrirDetalle } from './detalle';
 import { filaMovimiento } from './fila';
@@ -120,7 +120,7 @@ export function dibujarMovimientos() {
     lista.append(...g.movimientos.map((m) => filaMovimiento(m, yo, nombres, () => abrirDetalle(m.id))));
     return [titulo, lista];
   });
-  $('lista').replaceChildren(...(grupos.length ? grupos : [Object.assign(crear('p', aviso ? 'Ningún movimiento coincide con la búsqueda.' : 'No hay movimientos para mostrar.'), { className: 'vacio' })]));
+  $('lista').replaceChildren(...(grupos.length ? grupos : [crearVacio(aviso ? 'Ningún movimiento coincide con la búsqueda.' : 'No hay movimientos para mostrar.', aviso ? 'M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z' : 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01')]));
 }
 
 function abrirFiltros() {

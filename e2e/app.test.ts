@@ -836,12 +836,14 @@ suite('app en el navegador', () => {
     const { p, problemas, cerrar } = await abrir();
     try {
       await conectar(p);
+      await ir(p, 'ajustes');
+      await p.click('#reinicio-mensual');
       await ir(p, 'resumen');
       await p.click('#resumen-reiniciar');
       await tocar(p, '#hoja-conteo', 'Elegir otro movimiento');
       await cerrada(p, 'hoja-conteo');
       expect(await visible(p, '#vista-movs')).toBe(true);
-      await abrirMovimiento(p, 'Gimnasio');
+      await abrirMovimiento(p, 'Netflix');
       await tocar(p, '#hoja', 'Empezar a contar desde acá');
       await cerrada(p, 'hoja');
       expect(await texto(p, '#estado')).toContain('desde ese movimiento');

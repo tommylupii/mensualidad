@@ -18,6 +18,7 @@ import { dibujarMetas, iniciarMetas } from './vistas/metas';
 import { iniciarRevision } from './vistas/revision';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 import { iniciarManual } from './vistas/manual';
+import { iniciarHojas } from './hojas';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
 function dibujarTodo() {
@@ -55,6 +56,7 @@ async function iniciar() {
   app.refrescar = dibujarTodo;
   app.refrescar();
 
+  iniciarHojas();
   iniciarMovimientos();
   iniciarResumen(
     abrirCategorizar,

@@ -1085,6 +1085,74 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('las ventanas se cierran deslizando hacia abajo desde arriba', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      const abierta = async () => {
+        await p.click('#nueva-meta');
+        await p.waitForSelector('#hoja-meta[open]');
+        await new Promise((r) => setTimeout(r, 400));
+      };
+      const arrastrar = async (desdeY: number, hastaY: number, pasos = 6) => {
+        const caja = (await (await p.$('#hoja-meta'))!.boundingBox())!;
+        const x = caja.x + caja.width / 2;
+        const toque = await p.touchscreen.touchStart(x, caja.y + desdeY);
+        for (let i = 1; i <= pasos; i++) await toque.move(x, caja.y + desdeY + ((hastaY - desdeY) * i) / pasos);
+        return toque;
+      };
+
+      await abierta();
+      const corto = await arrastrar(20, 60);
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLElement).style.transform)).toMatch(/translateY\(\d+(\.\d+)?px\)/);
+      await corto.end();
+      await p.waitForFunction(() => (document.getElementById('hoja-meta') as HTMLElement).style.transform === '');
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLDialogElement).open)).toBe(true);
+
+      const largo = await arrastrar(20, 260);
+      await largo.end();
+      await cerrada(p, 'hoja-meta');
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLElement).style.transform)).toBe('');
+
+      await abierta();
+      const caja2 = (await (await p.$('#hoja-meta'))!.boundingBox())!;
+      const lateral = await p.touchscreen.touchStart(caja2.x + 340, caja2.y + 20);
+      for (let i = 1; i <= 6; i++) await lateral.move(caja2.x + 340 - i * 50, caja2.y + 20 + i * 4);
+      await lateral.end();
+      await new Promise((r) => setTimeout(r, 400));
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLElement).style.transform)).toBe('');
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLDialogElement).open)).toBe(true);
+
+      await p.setViewport({ width: 390, height: 420 });
+      await p.$eval('#hoja-meta', (d) => { d.scrollTop = 60; });
+      const enZonaDesplazada = await arrastrar(20, 300);
+      await enZonaDesplazada.end();
+      await new Promise((r) => setTimeout(r, 400));
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLDialogElement).open)).toBe(true);
+      expect(await p.$eval('#hoja-meta', (d) => (d as HTMLElement).style.transform)).toBe('');
+
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('la ventana de filtros también se cierra deslizando hacia abajo', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await p.click('#filtros-abrir');
+      await p.waitForSelector('#hoja-filtros[open]');
+      await new Promise((r) => setTimeout(r, 400));
+      const caja = (await (await p.$('#hoja-filtros'))!.boundingBox())!;
+      const toque = await p.touchscreen.touchStart(caja.x + caja.width / 2, caja.y + 20);
+      for (let i = 1; i <= 6; i++) await toque.move(caja.x + caja.width / 2, caja.y + 20 + i * 40);
+      await toque.end();
+      await cerrada(p, 'hoja-filtros');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('metas: el estado "Al día" va en verde y el botón Aporté es tenue; las acciones miden 44 px', async () => {
     const { p, cerrar } = await abrir();
     try {

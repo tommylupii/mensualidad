@@ -77,7 +77,10 @@ suite('app en el navegador', () => {
 
   const estado = (p: Page, texto: string) =>
     p.waitForFunction((t) => document.querySelector('#estado')!.textContent!.includes(t), { timeout: 10_000 }, texto);
-  const ir = (p: Page, vista: string) => p.evaluate((v) => (document.querySelector(`[data-vista="${v}"]`) as HTMLElement).click(), vista);
+  const ir = (p: Page, vista: string) => p.evaluate((v) => {
+    (document.querySelector(`[data-vista="${v}"]`) as HTMLElement).click();
+    if (v === 'ajustes') document.querySelectorAll<HTMLDetailsElement>('#vista-ajustes details').forEach((d) => { d.open = true; });
+  }, vista);
   const recargar = async (p: Page) => {
     await p.evaluate(() => new Promise<void>((listo, mal) => {
       setTimeout(() => {
@@ -730,6 +733,29 @@ suite('app en el navegador', () => {
       await p.click('#reinicio-mensual');
       await ir(p, 'resumen');
       await p.waitForFunction(() => document.querySelector('#resumen-ahorro-rotulo')?.textContent === 'Ahorro del mes');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('ajustes: categorías y reglas vienen plegadas y se despliegan; el + no las despliega', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      const abierta = (id: string) => p.$eval(id, (e) => (e as HTMLDetailsElement).open);
+      await p.evaluate(() => (document.querySelector('[data-vista="ajustes"]') as HTMLElement).click());
+      expect(await abierta('#seccion-categorias')).toBe(false);
+      expect(await abierta('#seccion-reglas')).toBe(false);
+      await p.click('#nueva-categoria');
+      expect(await visible(p, '#hoja-categoria')).toBe(true);
+      expect(await abierta('#seccion-categorias')).toBe(false);
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja-categoria');
+      await p.click('#seccion-categorias > summary h2 span');
+      expect(await abierta('#seccion-categorias')).toBe(true);
+      await p.click('#seccion-reglas > summary');
+      expect(await abierta('#seccion-reglas')).toBe(true);
+      await p.click('#seccion-categorias > summary h2 span');
+      expect(await abierta('#seccion-categorias')).toBe(false);
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });

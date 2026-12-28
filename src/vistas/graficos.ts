@@ -109,8 +109,10 @@ export function dibujarGraficos() {
   $('grafico-tiempo').setAttribute('aria-label', `Gastos por ${periodo === 'anio' ? 'mes' : 'día'}, total ${plata(total, moneda)}`);
 
   if (periodo === 'mes') {
-    dibujarPresupuesto('presupuesto-graf', 'presupuesto-graf-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
+    const hay = dibujarPresupuesto('presupuesto-graf', 'presupuesto-graf-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
+    $('presupuesto-graf-pista').hidden = hay;
   } else {
+    $('presupuesto-graf-pista').hidden = true;
     $('presupuesto-graf').hidden = true;
     $('presupuesto-graf-titulo').hidden = true;
   }
@@ -159,5 +161,6 @@ export function iniciarGraficos() {
   });
   $('anterior').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, -1); dibujarGraficos(); };
   $('siguiente').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, 1); dibujarGraficos(); };
+  $('presupuesto-graf-pista').onclick = () => app.irA('ajustes');
   $('moneda').onchange = () => { grafico.moneda = $<HTMLSelectElement>('moneda').value; dibujarGraficos(); };
 }

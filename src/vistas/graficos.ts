@@ -2,7 +2,7 @@ import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaLarga, nombreMes, plata, svg } from '../dom';
 import {
-  barras, gastosDe, inicioPeriodo, monedasDeGastos, porCategoria, sumarPeriodo, totalEntre,
+  barras, deslizamiento, escalaEje, etiquetaEje, gastosDe, inicioPeriodo, monedasDeGastos, porCategoria, sumarPeriodo, totalEntre,
   type Barra, type Periodo,
 } from '../logica';
 import { dibujarPresupuesto } from './presupuesto';
@@ -16,12 +16,13 @@ function nombreCategoria(id: string | null, nombres: Map<string, string>) {
 }
 
 function dibujarBarras(barrasPeriodo: Barra[], moneda: string) {
-  const W = 320, H = 150, arriba = 14, abajo = 18;
+  const W = 320, H = 150, arriba = 14, abajo = 18, izquierda = 38;
   const alto = H - arriba - abajo;
   const lienzo = $('grafico-tiempo');
   const detalle = $('detalle-barra');
   const maximo = Math.max(...barrasPeriodo.map((b) => b.total), 0);
-  const ancho = W / barrasPeriodo.length;
+  const { tope, marcas } = escalaEje(maximo);
+  const ancho = (W - izquierda) / barrasPeriodo.length;
   const hueco = Math.min(4, ancho * 0.25);
   const hijos: Element[] = [];
   const seleccionables: SVGElement[] = [];
@@ -33,9 +34,9 @@ function dibujarBarras(barrasPeriodo: Barra[], moneda: string) {
   };
 
   barrasPeriodo.forEach((b, i) => {
-    const x = i * ancho + hueco / 2;
+    const x = izquierda + i * ancho + hueco / 2;
     const w = ancho - hueco;
-    const h = maximo > 0 ? (b.total / maximo) * alto : 0;
+    const h = tope > 0 ? (b.total / tope) * alto : 0;
     const y = arriba + alto - h;
     let rect: SVGElement | null = null;
     if (h > 0) {
@@ -47,7 +48,7 @@ function dibujarBarras(barrasPeriodo: Barra[], moneda: string) {
       seleccionables.push(rect);
       hijos.push(rect);
     }
-    const golpe = svg('rect', { x: i * ancho, y: 0, width: ancho, height: H - abajo, fill: 'transparent' });
+    const golpe = svg('rect', { x: izquierda + i * ancho, y: 0, width: ancho, height: H - abajo, fill: 'transparent' });
     golpe.addEventListener('click', () => {
       seleccionables.forEach((s) => s.classList.remove('sel'));
       rect?.classList.add('sel');
@@ -60,14 +61,16 @@ function dibujarBarras(barrasPeriodo: Barra[], moneda: string) {
       const etiqueta = barrasPeriodo.length === 12
         ? fechaLarga(b.desde, { month: 'short' })
         : barrasPeriodo.length === 7 ? fechaLarga(b.desde, { weekday: 'short' }) : String(b.desde.getDate());
-      hijos.push(svg('text', { x: i * ancho + ancho / 2, y: H - 5, 'text-anchor': 'middle' }, etiqueta));
+      hijos.push(svg('text', { x: izquierda + i * ancho + ancho / 2, y: H - 5, 'text-anchor': 'middle' }, etiqueta));
     }
   });
-  if (maximo > 0) {
-    for (const f of [0.5, 1]) hijos.unshift(svg('line', { class: 'guia', x1: 0, x2: W, y1: arriba + alto * (1 - f), y2: arriba + alto * (1 - f) }));
+  for (const marca of marcas) {
+    const y = arriba + alto * (1 - marca / tope);
+    hijos.unshift(svg('line', { class: 'guia', x1: izquierda, x2: W, y1: y, y2: y }));
+    hijos.push(svg('text', { class: 'valor-eje', x: izquierda - 6, y: y + 3, 'text-anchor': 'end' }, etiquetaEje(marca)));
   }
-  hijos.push(svg('line', { class: 'eje', x1: 0, x2: W, y1: arriba + alto, y2: arriba + alto }));
-  hijos.push(svg('text', { x: 0, y: 9 }, maximo > 0 ? `Máximo: ${plata(maximo, moneda)}` : 'Sin gastos en este período'));
+  hijos.push(svg('line', { class: 'eje', x1: izquierda, x2: W, y1: arriba + alto, y2: arriba + alto }));
+  if (maximo === 0) hijos.push(svg('text', { x: izquierda, y: 9 }, 'Sin gastos en este período'));
   lienzo.replaceChildren(...hijos);
   detalle.textContent = 'Tocá una barra para ver el detalle.';
 }
@@ -135,21 +138,7 @@ export function dibujarGraficos() {
   }));
   if (!cats.length) $('categorias-graf').replaceChildren(Object.assign(crear('li', 'Sin gastos en este período.'), { className: 'vacio' }));
 
-  const tabla = $('tabla');
-  const filas = cats.map((c) => [nombreCategoria(c.categoria, nombres), plata(c.total, moneda)]);
-  tabla.replaceChildren(
-    ...[['Categoría', 'Gasto'], ...filas, ...serie.map((b) => [
-      periodo === 'anio' ? fechaLarga(b.desde, { month: 'long' }) : fechaLarga(b.desde, { day: 'numeric', month: 'short' }),
-      plata(b.total, moneda),
-    ])].map(([a, b], i) => {
-      const tr = crear('tr');
-      const celda = i === 0 ? 'th' : 'td';
-      tr.append(crear(celda, a), crear(celda, b));
-      return tr;
-    }),
-  );
 }
-
 
 export function iniciarGraficos() {
   document.querySelectorAll<HTMLButtonElement>('#periodos button').forEach((b) => {
@@ -162,5 +151,17 @@ export function iniciarGraficos() {
   $('anterior').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, -1); dibujarGraficos(); };
   $('siguiente').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, 1); dibujarGraficos(); };
   $('presupuesto-graf-pista').onclick = () => app.irA('ajustes');
+  const lienzo = $('grafico-tiempo');
+  let toque: { x: number; y: number; t: number } | null = null;
+  lienzo.addEventListener('touchstart', (e) => {
+    toque = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp } : null;
+  }, { passive: true });
+  lienzo.addEventListener('touchend', (e) => {
+    if (!toque) return;
+    const fin = e.changedTouches[0];
+    const sentido = deslizamiento(fin.clientX - toque.x, fin.clientY - toque.y, e.timeStamp - toque.t);
+    toque = null;
+    if (sentido !== 0) $(sentido < 0 ? 'anterior' : 'siguiente').click();
+  });
   $('moneda').onchange = () => { grafico.moneda = $<HTMLSelectElement>('moneda').value; dibujarGraficos(); };
 }

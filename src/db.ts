@@ -186,6 +186,36 @@ export function aprenderReglas(db: Database, yo: string) {
   }
 }
 
+export interface DatosManual { tipo: 'gasto' | 'ingreso'; centavos: number; descripcion: string; fecha: string }
+
+function validarManual(d: DatosManual) {
+  if (d.tipo !== 'gasto' && d.tipo !== 'ingreso') throw new Error('El tipo no es válido.');
+  if (!Number.isSafeInteger(d.centavos) || d.centavos <= 0) throw new Error('El monto no es válido.');
+  if (!d.descripcion.trim()) throw new Error('Escribí una descripción.');
+  if (!Number.isFinite(Date.parse(d.fecha))) throw new Error('La fecha no es válida.');
+}
+
+export function crearManual(db: Database, yo: string, d: DatosManual, categoria: string | null = null): string {
+  validarManual(d);
+  const id = `mano:${crypto.randomUUID()}`;
+  guardar(db, [{
+    id, fuente: 'manual', fecha: d.fecha, monto: d.centavos / 100, devuelto: 0, moneda: 'ARS', estado: 'approved',
+    operacion: 'manual', medio: '', pagador: d.tipo === 'gasto' ? yo : '', cobrador: d.tipo === 'ingreso' ? yo : '',
+    descripcion: d.descripcion.trim().slice(0, 80), categoria: null, tipoUsuario: d.tipo,
+  }]);
+  if (d.tipo === 'gasto' && categoria) categorizarYRecordar(db, yo, [id], categoria);
+  else aplicarReglas(db, yo, new Set([id]));
+  return id;
+}
+
+export function actualizarManual(db: Database, yo: string, id: string, d: DatosManual) {
+  validarManual(d);
+  const fuente = db.exec('SELECT fuente FROM movimientos WHERE id=?', [id])[0]?.values[0]?.[0];
+  if (fuente !== 'manual') throw new Error('Solo se pueden cambiar los movimientos cargados a mano.');
+  db.run('UPDATE movimientos SET fecha=?, monto=?, descripcion=?, tipoUsuario=?, pagador=?, cobrador=? WHERE id=?',
+    [d.fecha, d.centavos / 100, d.descripcion.trim().slice(0, 80), d.tipo, d.tipo === 'gasto' ? yo : '', d.tipo === 'ingreso' ? yo : '', id]);
+}
+
 export function clasificar(db: Database, id: string, tipo: Tipo | null) {
   db.run('UPDATE movimientos SET tipoUsuario=? WHERE id=?', [tipo, id]);
 }

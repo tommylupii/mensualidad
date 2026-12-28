@@ -100,8 +100,10 @@ suite('app en el navegador', () => {
   const visible = (p: Page, selector: string) =>
     p.$eval(selector, (e) => getComputedStyle(e).display !== 'none' && !e.parentElement?.closest('[hidden]'));
   const texto = (p: Page, selector: string) => p.$eval(selector, (e) => e.textContent ?? '');
-  const tocar = (p: Page, contenedor: string, rotulo: string) =>
-    p.$$eval(`${contenedor} button`, (bs, t) => (bs.find((b) => b.textContent!.trim().startsWith(t)) as HTMLElement).click(), rotulo);
+  const tocar = async (p: Page, contenedor: string, rotulo: string) => {
+    await p.waitForFunction((c, t) => [...document.querySelectorAll(`${c} button`)].some((b) => b.textContent!.trim().startsWith(t)), {}, contenedor, rotulo);
+    await p.$$eval(`${contenedor} button`, (bs, t) => (bs.find((b) => b.textContent!.trim().startsWith(t)) as HTMLElement).click(), rotulo);
+  };
 
   async function conectar(p: Page) {
     await p.goto(url);
@@ -699,6 +701,74 @@ suite('app en el navegador', () => {
       await cerrada(p, 'hoja-conteo');
       expect(await texto(p, '#estado')).toContain('desde ese movimiento');
       expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('a mano: se anota un gasto y un ingreso, se cambia, sobrevive a sincronizar y a recargar, y se elimina', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      const fila = (t: string) => p.$$eval('#lista .mov', (bs, x) => bs.find((b) => b.textContent!.includes(x))?.textContent ?? null, t);
+      const llenar = async (monto: string, desc: string) => {
+        await p.$eval('#hoja-manual input[inputmode=decimal]', (e, v) => { (e as HTMLInputElement).value = v; }, monto);
+        await p.$eval('#hoja-manual input[type=text]:not([inputmode])', (e, v) => { (e as HTMLInputElement).value = v; }, desc);
+      };
+
+      await p.click('#nuevo-movimiento');
+      await tocar(p, '#hoja-manual', 'Guardar');
+      expect(await texto(p, '#hoja-manual')).toContain('El monto no es válido');
+      await llenar('2.500', '');
+      await tocar(p, '#hoja-manual', 'Guardar');
+      expect(await texto(p, '#hoja-manual')).toContain('Escribí una descripción');
+      await llenar('2.500', 'Kiosco del barrio');
+      await tocar(p, '#hoja-manual', 'Ocio');
+      await tocar(p, '#hoja-manual', 'Guardar');
+      await cerrada(p, 'hoja-manual');
+      expect(await texto(p, '#estado')).toContain('Movimiento anotado');
+      const creada = (await fila('Kiosco del barrio'))!;
+      expect(creada).toContain('2.500');
+      expect(creada).toContain('A mano');
+      expect(creada).toContain('Ocio');
+
+      await p.click('#nuevo-movimiento');
+      await tocar(p, '#hoja-manual', 'Ingreso');
+      expect(await visible(p, '#hoja-manual .fichas')).toBe(false);
+      await llenar('900', 'Venta de usados');
+      await tocar(p, '#hoja-manual', 'Guardar');
+      await cerrada(p, 'hoja-manual');
+      expect(await fila('Venta de usados')).toContain('+');
+
+      await abrirMovimiento(p, 'Kiosco del barrio');
+      expect(await texto(p, '#hoja')).toContain('A mano');
+      await editar(p);
+      expect(await texto(p, '#hoja')).not.toContain('automático');
+      expect(await p.$$eval('#hoja .segmentos button', (bs) => bs.map((b) => b.textContent))).toEqual(['Gasto', 'Ingreso']);
+      await tocar(p, '#hoja', 'Cambiar monto');
+      await llenar('3.100', 'Kiosco de la esquina');
+      await tocar(p, '#hoja-manual', 'Guardar cambios');
+      await cerrada(p, 'hoja-manual');
+      expect(await texto(p, '#hoja')).toContain('Kiosco de la esquina');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+      expect(await fila('Kiosco del barrio')).toBeNull();
+      expect(await fila('Kiosco de la esquina')).toContain('3.100');
+
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado');
+      expect(await fila('Kiosco de la esquina')).not.toBeNull();
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'movs');
+      expect(await fila('Kiosco de la esquina')).toContain('A mano');
+
+      await abrirMovimiento(p, 'Kiosco de la esquina');
+      await editar(p);
+      await tocar(p, '#hoja', 'Eliminar movimiento');
+      await tocar(p, '#hoja', 'Tocá de nuevo');
+      await cerrada(p, 'hoja');
+      expect(await fila('Kiosco de la esquina')).toBeNull();
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });

@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-Czdkoyp9.js"></script>
+  <script type="module" crossorigin src="/mensualidad/assets/index-CzJJP2YO.js"></script>
   <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-BHGycKVd.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
@@ -78,6 +78,10 @@
     </div>
     <section id="totales"></section>
     <div id="filtros" class="fichas" role="group" aria-label="Filtrar"></div>
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Movimientos</span>
+      <button id="nuevo-movimiento" aria-label="Anotar un movimiento a mano">+</button>
+    </h2>
     <div id="lista"></div>
   </main>
 
@@ -169,6 +173,7 @@
   <dialog id="hoja-aporte" class="hoja-formulario" aria-label="Aportes a la meta"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>
+  <dialog id="hoja-manual" class="hoja-formulario" aria-label="Movimiento a mano"></dialog>
   <dialog id="hoja-conteo" class="hoja-formulario" aria-label="Empezar de cero"></dialog>
   <dialog id="hoja-deuda" class="hoja-formulario" aria-label="Deuda"></dialog>
   <dialog id="hoja-deudas" class="hoja-formulario" aria-label="Deudas"></dialog>

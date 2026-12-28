@@ -17,6 +17,7 @@ import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
 import { dibujarMetas, iniciarMetas } from './vistas/metas';
 import { iniciarRevision } from './vistas/revision';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
+import { iniciarManual } from './vistas/manual';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
 function dibujarTodo() {
@@ -66,6 +67,7 @@ async function iniciar() {
   iniciarReglas();
   iniciarDeudas();
   iniciarConteo();
+  iniciarManual();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;

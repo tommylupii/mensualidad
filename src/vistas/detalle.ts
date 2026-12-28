@@ -1,7 +1,8 @@
 import { app, estado, guardando } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
-import { claveDescripcion, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
+import { claveDescripcion, esManual, etiquetaOperacion, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
+import { abrirManual } from './manual';
 import { obtenerRegla } from '../dbreglas';
 import { seccionDeuda, textoDeudaDe } from './deudas';
 import { puedeSerAporte, seccionAporte, textoAporte } from './detalle-aporte';
@@ -38,6 +39,7 @@ function pintar() {
   if (!m) { hoja.close(); return; }
   const yo = bd.leer(app.db, 'usuario');
   const tipo = tipoDe(m, yo);
+  const manual = esManual(m);
   const cambiar = (accion: () => void) => { guardando(accion); app.refrescar(); };
 
   const monto = textoMonto(m, yo);
@@ -87,7 +89,7 @@ function pintar() {
   segmentos.className = 'segmentos';
   segmentos.setAttribute('role', 'group');
   segmentos.setAttribute('aria-label', 'Tipo de movimiento');
-  for (const t of TIPOS) {
+  for (const t of manual ? TIPOS.filter((x) => x !== 'traspaso') : TIPOS) {
     const b = crear('button', ROTULOS[t]);
     b.setAttribute('aria-pressed', String(t === tipo));
     b.onclick = () => cambiar(() => bd.clasificar(app.db, m.id, t));
@@ -95,7 +97,13 @@ function pintar() {
   }
 
   const partes: Node[] = [cabecera, crear('h3', 'Tipo'), segmentos];
-  if (m.tipoUsuario) {
+  if (manual) {
+    const cambiarDatos = crear('button', 'Cambiar monto, fecha o descripción');
+    cambiarDatos.className = 'enlace';
+    cambiarDatos.onclick = () => abrirManual(m);
+    partes.push(cambiarDatos);
+  }
+  if (m.tipoUsuario && !manual) {
     const auto = crear('button', 'Volver al tipo automático');
     auto.className = 'enlace';
     auto.onclick = () => cambiar(() => bd.clasificar(app.db, m.id, null));

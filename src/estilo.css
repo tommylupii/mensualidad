@@ -55,7 +55,7 @@ button:disabled { opacity: .4; }
 button.boton { background: var(--boton); color: #fff; border-radius: 12px; width: 100%; font-weight: 600; }
 button.peligro { color: var(--peligro); }
 select { background: var(--pista); border: 0; border-radius: 8px; min-height: 36px; padding: 0 .5rem; }
-input[type="text"], input[type="password"], input:not([type]), input[inputmode] {
+input[type="text"], input[type="password"], input[type="search"], input:not([type]), input[inputmode] {
   background: none; border: 0; text-align: right; flex: 1; min-width: 0; outline: none;
 }
 ul { list-style: none; padding: 0; margin: 0; }
@@ -294,3 +294,11 @@ dialog#hoja-deudas { max-height: 85vh; overflow-y: auto; }
 dialog#hoja-conteo { max-height: 85vh; overflow-y: auto; }
 
 .fila-boton span small { display: block; }
+
+.busqueda { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.busqueda input { flex: 1; text-align: left; background: var(--pista); border-radius: 10px; padding: 0 12px; min-height: 40px; font-size: 17px; color: var(--texto); }
+.busqueda input::-webkit-search-cancel-button { appearance: none; }
+.alcance { margin: 0 0 8px; text-align: center; font-size: 15px; }
+.busqueda-aviso { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 4px; font-size: 14px; }
+dialog.hoja-formulario .rango { display: flex; gap: 12px; }
+dialog.hoja-formulario .rango .etiqueta-campo { flex: 1; }

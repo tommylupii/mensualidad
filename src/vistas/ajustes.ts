@@ -10,7 +10,7 @@ export function iniciarAjustes() {
     await persistir().catch(() => undefined);
     app.refrescar();
   };
-  $('nueva-categoria').onclick = () => abrirEditor(null);
+  $('nueva-categoria').onclick = (e) => { e.preventDefault(); e.stopPropagation(); abrirEditor(null); };
   const hoja = $<HTMLDialogElement>('hoja-categoria');
   hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });
 }

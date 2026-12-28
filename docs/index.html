@@ -13,8 +13,8 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-3PBLLZjJ.js"></script>
-  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-Bz3sDDn-.css">
+  <script type="module" crossorigin src="/mensualidad/assets/index-Czdkoyp9.js"></script>
+  <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-BHGycKVd.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
   <header id="cabecera">
@@ -146,15 +146,21 @@
         <input id="reinicio-mensual" type="checkbox" checked></label>
     </div>
 
-    <h2 class="titulo-grupo titulo-con-accion">
-      <span>Categorías</span>
-      <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
-    </h2>
-    <ul id="cats" class="grupo"></ul>
+    <details id="seccion-categorias" class="seccion">
+      <summary>
+        <h2 class="titulo-grupo titulo-con-accion">
+          <span>Categorías</span>
+          <button id="nueva-categoria" aria-label="Agregar categoría">+</button>
+        </h2>
+      </summary>
+      <ul id="cats" class="grupo"></ul>
+    </details>
 
-    <h2 class="titulo-grupo">Reglas</h2>
-    <ul id="reglas" class="grupo" hidden></ul>
-    <p id="reglas-vacio" class="suave nota-reglas">Todavía no hay reglas. Se crean solas al categorizar un gasto.</p>
+    <details id="seccion-reglas" class="seccion">
+      <summary><h2 class="titulo-grupo">Reglas</h2></summary>
+      <ul id="reglas" class="grupo" hidden></ul>
+      <p id="reglas-vacio" class="suave nota-reglas">Todavía no hay reglas. Se crean solas al categorizar un gasto.</p>
+    </details>
   </main>
 
   <dialog id="hoja-categoria" class="hoja-formulario" aria-label="Categoría"></dialog>

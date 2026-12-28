@@ -13,7 +13,7 @@ if (!CHROME && process.env.CI) throw new Error('No se encontró Chrome para las 
 const dia = (n: number) => {
   const d = new Date(Date.now() - n * 86_400_000);
   d.setHours(12, 0, 0, 0);
-  return d.toISOString();
+  return new Date(Math.min(d.getTime(), Date.now() - 60_000)).toISOString();
 };
 const pago = (id: number, n: number, extra: object = {}) => ({
   id, date_created: dia(n), transaction_amount: 1000 + id * 137, currency_id: 'ARS', status: 'approved',

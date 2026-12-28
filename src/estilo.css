@@ -25,7 +25,7 @@
 }
 [hidden] { display: none !important; }
 html { background: var(--fondo); }
-html, body, button, input, select, summary, label { touch-action: manipulation; }
+*, *::before, *::after { touch-action: manipulation; }
 body {
   max-width: 40rem; margin: 0 auto; background: var(--fondo); color: var(--texto);
   padding: env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom));
@@ -35,6 +35,7 @@ main { padding: 0 16px; }
 h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
 h2 { font-size: 20px; margin: 1.2rem 0 .4rem; }
 button, input, select { font: inherit; color: inherit; }
+input, select, textarea { font-size: 17px; }
 button { background: none; border: 0; color: var(--acento); min-height: 44px; min-width: 44px; padding: 0 .75rem; cursor: pointer; }
 button:disabled { opacity: .4; }
 button.boton { background: var(--boton); color: var(--sobre-boton); border-radius: 999px; width: 100%; min-height: 50px; font-weight: 600; transition: transform .12s ease, opacity .12s ease; }

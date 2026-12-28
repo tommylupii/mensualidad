@@ -1,7 +1,7 @@
 import { app, estado, persistir } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
-import { cuenta, desdeConteo, inicioPeriodo, tipoDe, tituloDe } from '../logica';
+import { cuenta, desdeConteo, inicioPeriodo, reinicioMensual, tipoDe, tituloDe } from '../logica';
 import { textoMonto } from './fila';
 
 export function iniciarConteo() {
@@ -21,19 +21,22 @@ export function abrirConteo() {
   const hoja = $<HTMLDialogElement>('hoja-conteo');
   const ahora = new Date();
   const yo = bd.leer(app.db, 'usuario');
-  const activo = desdeConteo(bd.leer(app.db, 'conteo_desde'), ahora);
+  const mensual = reinicioMensual(bd.leer(app.db, 'reinicio_mensual'));
+  const activo = desdeConteo(bd.leer(app.db, 'conteo_desde'), ahora, mensual);
 
   const desdeAhora = crear('button', 'Desde ahora');
   desdeAhora.className = 'boton';
   desdeAhora.onclick = () => void fijar(new Date().toISOString(), 'El Resumen cuenta desde ahora.');
 
-  const ayuda = crear('p', 'El Resumen, el presupuesto y los gastos por categoría cuentan solo desde el punto que elijas, hasta fin de mes. No se borra ningún movimiento y el mes que viene arranca de cero como siempre.');
+  const ayuda = crear('p', mensual
+    ? 'El Resumen, el presupuesto y los gastos por categoría cuentan solo desde el punto que elijas, hasta fin de mes. No se borra ningún movimiento y el mes que viene arranca de cero como siempre.'
+    : 'El Resumen, el presupuesto y los gastos por categoría cuentan solo desde el punto que elijas, sin vencer. No se borra ningún movimiento.');
   ayuda.className = 'suave';
-  const partes: Node[] = [crear('h2', 'Empezar de cero'), ayuda, desdeAhora, crear('h3', 'O desde un movimiento de este mes')];
+  const partes: Node[] = [crear('h2', 'Empezar de cero'), ayuda, desdeAhora, crear('h3', mensual ? 'O desde un movimiento de este mes' : 'O desde un movimiento reciente')];
 
-  const delMes = bd.listar(app.db).filter((m) => cuenta(m) && new Date(m.fecha) >= inicioPeriodo('mes', ahora)).slice(0, 40);
+  const delMes = bd.listar(app.db).filter((m) => cuenta(m) && (!mensual || new Date(m.fecha) >= inicioPeriodo('mes', ahora))).slice(0, 40);
   if (delMes.length === 0) {
-    const vacio = crear('p', 'Todavía no hay movimientos este mes.');
+    const vacio = crear('p', mensual ? 'Todavía no hay movimientos este mes.' : 'Todavía no hay movimientos.');
     vacio.className = 'suave';
     partes.push(vacio);
   }
@@ -59,7 +62,7 @@ export function abrirConteo() {
   if (delMes.length) partes.push(ul);
 
   if (activo) {
-    const volver = crear('button', 'Volver a contar todo el mes');
+    const volver = crear('button', mensual ? 'Volver a contar todo el mes' : 'Volver a contar todo');
     volver.className = 'enlace';
     volver.onclick = () => void fijar('', 'El Resumen cuenta todo el mes.');
     partes.push(volver);

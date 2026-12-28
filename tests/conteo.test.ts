@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desdeConteo } from '../src/logica';
+import { desdeConteo, reinicioMensual } from '../src/logica';
 
 const ahora = new Date(2027, 0, 20, 15, 0, 0);
 
@@ -21,5 +21,22 @@ describe('inicio del conteo del Resumen', () => {
 
   it('un punto en el futuro se ignora', () => {
     expect(desdeConteo(new Date(2027, 0, 25).toISOString(), ahora)).toBeNull();
+  });
+
+  it('sin reinicio mensual el punto de un mes anterior sigue valiendo', () => {
+    const viejo = new Date(2026, 10, 5, 9, 0).toISOString();
+    expect(desdeConteo(viejo, ahora, false)?.getTime()).toBe(Date.parse(viejo));
+    expect(desdeConteo(viejo, ahora, true)).toBeNull();
+  });
+
+  it('sin reinicio mensual un punto en el futuro o basura se ignora igual', () => {
+    expect(desdeConteo(new Date(2027, 0, 25).toISOString(), ahora, false)).toBeNull();
+    expect(desdeConteo('hola', ahora, false)).toBeNull();
+  });
+
+  it('el reinicio mensual está prendido salvo que se guarde 0', () => {
+    expect(reinicioMensual('')).toBe(true);
+    expect(reinicioMensual('1')).toBe(true);
+    expect(reinicioMensual('0')).toBe(false);
   });
 });

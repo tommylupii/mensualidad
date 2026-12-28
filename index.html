@@ -25,7 +25,7 @@
     <section class="tarjeta tarjeta-hero">
       <small class="suave" id="resumen-mes"></small>
       <p class="total" id="resumen-ahorro"></p>
-      <p class="suave">Ahorro del mes</p>
+      <p class="suave" id="resumen-ahorro-rotulo">Ahorro del mes</p>
       <div class="dos">
         <div><small class="suave">Ingresos</small><strong class="ingreso" id="resumen-ingresos"></strong></div>
         <div><small class="suave">Gastos</small><strong class="gasto" id="resumen-gastos"></strong></div>
@@ -133,6 +133,13 @@
       <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
       <div class="fila"><button id="restaurar" disabled>Restaurar copia…</button>
         <input id="importar" type="file" accept="application/json,.json" hidden></div>
+    </div>
+
+    <h2 class="titulo-grupo">Resumen</h2>
+    <div class="grupo">
+      <label class="fila tarjeta"><span>Empezar de cero cada mes
+        <small class="suave">Apagado, el Resumen suma de corrido y el inicio que elijas no vence.</small></span>
+        <input id="reinicio-mensual" type="checkbox" checked></label>
     </div>
 
     <h2 class="titulo-grupo titulo-con-accion">

@@ -172,6 +172,28 @@ export function barras(gastos: Gasto[], p: Periodo, inicio: Date): Barra[] {
   return tramos.map((t) => ({ ...t, total: totalEntre(gastos, t.desde, t.hasta) }));
 }
 
+export function escalaEje(maximo: number): { tope: number; marcas: number[] } {
+  if (!(maximo > 0)) return { tope: 0, marcas: [] };
+  const crudo = maximo / 3;
+  const magnitud = 10 ** Math.floor(Math.log10(crudo));
+  const paso = [1, 2, 2.5, 5, 10].map((f) => f * magnitud).find((p) => p >= crudo - 1e-12)!;
+  const cantidad = Math.max(1, Math.ceil(maximo / paso - 1e-9));
+  const marcas = Array.from({ length: cantidad }, (_, i) => Number((paso * (i + 1)).toPrecision(12)));
+  return { tope: marcas[cantidad - 1], marcas };
+}
+
+export function etiquetaEje(valor: number): string {
+  const n = (x: number) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  if (valor >= 1_000_000) return `${n(valor / 1_000_000)} M`;
+  if (valor >= 1000) return `${n(valor / 1000)} mil`;
+  return n(valor);
+}
+
+export function deslizamiento(dx: number, dy: number, milisegundos: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || milisegundos > 800) return 0;
+  return dx > 0 ? -1 : 1;
+}
+
 export interface PorCategoria { categoria: string | null; total: number }
 
 export function porCategoria(gastos: Gasto[], desde: Date, hasta: Date): PorCategoria[] {

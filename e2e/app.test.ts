@@ -308,6 +308,72 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('gráficos: eje vertical, deslizar cambia de período y no hay tabla', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      expect(await p.$('#tabla')).toBeNull();
+      expect(await p.evaluate(() => document.body.textContent!.includes('Ver como tabla'))).toBe(false);
+
+      const etiquetas = await p.$$eval('#grafico-tiempo .valor-eje', (t) => t.map((x) => x.textContent));
+      expect(etiquetas.length).toBeGreaterThanOrEqual(2);
+      expect(etiquetas.every((x) => /^\d+(,\d)?( mil| M)?$/.test(x ?? ''))).toBe(true);
+      const dentro = await p.evaluate(() => {
+        const svg = document.getElementById('grafico-tiempo')!;
+        const marco = svg.getBoundingClientRect();
+        const textos = [...svg.querySelectorAll('.valor-eje')].map((t) => t.getBoundingClientRect());
+        const barras = [...svg.querySelectorAll('.barra')].map((b) => b.getBoundingClientRect());
+        const guias = [...svg.querySelectorAll('.guia')].map((g) => g.getBoundingClientRect());
+        return {
+          textosEnMarco: textos.every((r) => r.left >= marco.left - 0.5 && r.top >= marco.top - 0.5),
+          barraMasAlta: Math.min(...barras.map((r) => r.top)),
+          guiaSuperior: Math.min(...guias.map((r) => r.top)),
+          barrasADerecha: barras.every((r) => r.left > textos[0].right),
+        };
+      });
+      expect(dentro.textosEnMarco).toBe(true);
+      expect(dentro.barrasADerecha).toBe(true);
+      expect(dentro.barraMasAlta).toBeGreaterThanOrEqual(dentro.guiaSuperior - 0.5);
+
+      const rotulo = () => texto(p, '#rotulo');
+      const deslizar = async (desde: number, hasta: number) => {
+        const caja = (await (await p.$('#grafico-tiempo'))!.boundingBox())!;
+        const y = caja.y + caja.height / 2;
+        const toque = await p.touchscreen.touchStart(caja.x + desde, y);
+        for (let i = 1; i <= 5; i++) await toque.move(caja.x + desde + ((hasta - desde) * i) / 5, y);
+        await toque.end();
+      };
+      const actual = await rotulo();
+      await deslizar(100, 300);
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, actual);
+      const anterior = await rotulo();
+      expect(anterior).not.toBe(actual);
+      await deslizar(300, 100);
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, actual);
+      await deslizar(300, 100);
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(await rotulo()).toBe(actual);
+
+      await p.click('#periodos [data-periodo="anio"]');
+      const anio = await rotulo();
+      await deslizar(100, 300);
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, anio);
+      expect(Number(await rotulo())).toBe(Number(anio) - 1);
+
+      await p.click('#periodos [data-periodo="semana"]');
+      const semana = await rotulo();
+      await deslizar(100, 300);
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, semana);
+
+      await p.click('#periodos [data-periodo="mes"]');
+      const barra = (await (await p.$('#grafico-tiempo .barra'))!.boundingBox())!;
+      await p.mouse.click(barra.x + barra.width / 2, barra.y + barra.height / 2);
+      expect(await texto(p, '#detalle-barra')).toMatch(/\$\s?[\d.]+/);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('presupuesto: fija topes, avisa al acercarse y al pasarse, y se restaura desde una copia', async () => {
     const { p, problemas, cerrar } = await abrir();
     const fijarTope = async (texto: string) => {

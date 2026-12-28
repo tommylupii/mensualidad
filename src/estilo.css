@@ -84,7 +84,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 li { padding: .5rem 0; }
 li div { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
 li small { color: var(--suave); }
-#grafico-tiempo { width: 100%; height: auto; display: block; touch-action: manipulation; stroke: none; }
+#grafico-tiempo { width: 100%; height: auto; display: block; touch-action: pan-y; stroke: none; }
 #grafico-tiempo .barra { fill: var(--barra); }
 #grafico-tiempo .barra.sel { fill: var(--texto); }
 #grafico-tiempo .guia { stroke: var(--separador); stroke-width: 1; stroke-dasharray: 2 4; opacity: .8; }
@@ -157,8 +157,6 @@ dialog button.boton + button.boton { margin-top: 8px; }
 .tarjeta-grafico p { margin: 0; }
 .total { font-size: 32px; font-weight: 700; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
 .tarjeta-grafico #grafico-tiempo { margin-top: 12px; }
-.tabla-detalle { padding: 0 16px 8px; }
-.tabla-detalle summary { min-height: 44px; display: flex; align-items: center; color: var(--acento); }
 .tarjeta { background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra); margin: 0 0 10px; overflow: hidden; }
 
 .tarjeta-hero { padding: 24px 22px 14px; text-align: left; background: var(--hero); }

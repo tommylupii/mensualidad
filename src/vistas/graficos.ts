@@ -63,6 +63,9 @@ function dibujarBarras(barrasPeriodo: Barra[], moneda: string) {
       hijos.push(svg('text', { x: i * ancho + ancho / 2, y: H - 5, 'text-anchor': 'middle' }, etiqueta));
     }
   });
+  if (maximo > 0) {
+    for (const f of [0.5, 1]) hijos.unshift(svg('line', { class: 'guia', x1: 0, x2: W, y1: arriba + alto * (1 - f), y2: arriba + alto * (1 - f) }));
+  }
   hijos.push(svg('line', { class: 'eje', x1: 0, x2: W, y1: arriba + alto, y2: arriba + alto }));
   hijos.push(svg('text', { x: 0, y: 9 }, maximo > 0 ? `Máximo: ${plata(maximo, moneda)}` : 'Sin gastos en este período'));
   lienzo.replaceChildren(...hijos);

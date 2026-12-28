@@ -196,6 +196,40 @@ export const tituloDe = (m: Movimiento) => m.alias || m.descripcion.trim() || et
 export const claveDescripcion = (descripcion: string) =>
   descripcion.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+export function coincideTexto(m: Movimiento, consulta: string): boolean {
+  const q = claveDescripcion(consulta);
+  if (!q) return true;
+  const campos = [m.alias ?? '', m.descripcion, etiquetaOperacion(m.operacion)].map(claveDescripcion);
+  if (campos.some((c) => c.includes(q))) return true;
+  const numero = consulta.replace(/[\s$]/g, '');
+  if (!/^[\d.,]+$/.test(numero) || !/\d/.test(numero)) return false;
+  const limpio = numero.includes(',') ? numero.replace(/\./g, '').replace(',', '.')
+    : /^\d{1,3}(\.\d{3})+$/.test(numero) ? numero.replace(/\./g, '') : numero;
+  const monto = Math.round((m.monto - m.devuelto) * 100) / 100;
+  return Number(limpio) === monto || String(monto).includes(limpio);
+}
+
+function diaLocal(texto: string): Date | null {
+  const f = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
+  if (!f) return null;
+  const d = new Date(Number(f[1]), Number(f[2]) - 1, Number(f[3]));
+  return d.getFullYear() === Number(f[1]) && d.getMonth() === Number(f[2]) - 1 && d.getDate() === Number(f[3]) ? d : null;
+}
+
+export function enRango(m: Movimiento, desde: string, hasta: string): boolean {
+  const t = Date.parse(m.fecha);
+  const ini = diaLocal(desde);
+  const fin = diaLocal(hasta);
+  if (ini && t < ini.getTime()) return false;
+  if (fin && t >= new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() + 1).getTime()) return false;
+  return true;
+}
+
+export const SIN_CATEGORIA = '__sin__';
+
+export const coincideCategoria = (m: Movimiento, categoria: string | null) =>
+  categoria === null || (categoria === SIN_CATEGORIA ? !m.categoria : m.categoria === categoria);
+
 export const esGastoPendiente = (m: Movimiento, yo: string) =>
   cuenta(m) && !m.categoria && tipoDe(m, yo) === 'gasto';
 

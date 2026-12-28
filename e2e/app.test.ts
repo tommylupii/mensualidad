@@ -853,6 +853,41 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('cada movimiento lleva su círculo: inicial en los gastos, flecha en ingresos, y hay estado vacío en Metas', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length > 3);
+      const info = await p.$$eval('#lista .mov', (bs) => bs.map((b) => ({
+        titulo: b.querySelector('.mov-titulo')!.textContent!,
+        icono: b.querySelector('.mov-icono')?.textContent ?? null,
+        clase: b.querySelector('.mov-icono')?.className ?? '',
+        flecha: !!b.querySelector('.mov-icono svg'),
+      })));
+      expect(info.every((i) => i.clase.startsWith('mov-icono'))).toBe(true);
+      const gimnasio = info.find((i) => i.titulo === 'Gimnasio')!;
+      expect(gimnasio.icono).toBe('G');
+      expect(gimnasio.clase).toContain('tono-pendiente');
+      const sueldo = info.find((i) => i.titulo === 'Sueldo')!;
+      expect(sueldo.clase).toContain('tono-ingreso');
+      expect(sueldo.flecha).toBe(true);
+      expect(await p.$$eval('#lista .mov .mov-sub .pendiente', (e) => e.length)).toBeGreaterThan(0);
+
+      await abrirMovimiento(p, 'Gimnasio');
+      await editar(p);
+      await tocar(p, '#hoja', 'Ocio');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+      const conCategoria = await p.$$eval('#lista .mov', (bs) => bs.find((b) => b.textContent!.includes('Gimnasio'))!.querySelector('.mov-icono')!.className);
+      expect(conCategoria).toMatch(/tono-[0-7]\b/);
+
+      await ir(p, 'metas');
+      expect(await visible(p, '#metas-vacio .vacio-icono')).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('ajustes: el interruptor de empezar de cero cada mes cambia el Resumen y se recuerda', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

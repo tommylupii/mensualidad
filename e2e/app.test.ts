@@ -616,7 +616,7 @@ suite('app en el navegador', () => {
       expect(await tarjeta()).toContain('Editala');
       expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(0);
 
-      await p.$eval('#metas .meta-cabecera', (b) => (b as HTMLElement).click());
+      await p.$eval('#metas .meta-nombre', (b) => (b as HTMLElement).click());
       await p.$eval('#hoja-meta input[type="date"]', (i, v) => { (i as HTMLInputElement).value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, fechaTexto(60));
       expect(await texto(p, '#hoja-meta .calculo')).toContain('por mes');
       await p.keyboard.press('Enter');
@@ -624,7 +624,7 @@ suite('app en el navegador', () => {
       expect(await tarjeta()).toContain('Atrasada');
       expect(await p.$$('#metas .meta-pie .boton')).toHaveLength(1);
 
-      await p.$eval('#metas .meta-cabecera', (b) => (b as HTMLElement).click());
+      await p.$eval('#metas .meta-nombre', (b) => (b as HTMLElement).click());
       await p.$eval('#hoja-meta button.peligro', (b) => (b as HTMLElement).click());
       expect(await visible(p, '#hoja-meta')).toBe(true);
       expect(await texto(p, '#hoja-meta button.peligro')).toContain('Tocá de nuevo');
@@ -1283,6 +1283,42 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('metas: solo se edita tocando el nombre o Editar, no en cualquier parte de la tarjeta', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      await p.click('#nueva-meta');
+      await llenarMeta(p, 'Viaje largo', '50000', fechaTexto(30));
+      expect(await p.$eval('#hoja-meta label:nth-of-type(2) input', (i) => (i as HTMLInputElement).value)).toBe('50.000');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-meta');
+
+      const centro = (selector: string) => p.$eval(selector, (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      const abierta = () => p.$eval('#hoja-meta', (d) => (d as HTMLDialogElement).open);
+      for (const selector of ['#metas .meta-estado', '#metas .meta-montos', '#metas svg', '#metas .meta-nota', '#metas .meta-cabecera']) {
+        const [x, y] = await centro(selector);
+        await p.mouse.click(x, y);
+        await new Promise((ok) => setTimeout(ok, 200));
+        expect(await abierta(), selector).toBe(false);
+      }
+      const caja = (await (await p.$('#metas li'))!.boundingBox())!;
+      await p.mouse.click(caja.x + caja.width - 6, caja.y + 6);
+      await new Promise((ok) => setTimeout(ok, 200));
+      expect(await abierta()).toBe(false);
+
+      const [nx, ny] = await centro('#metas .meta-nombre');
+      await p.mouse.click(nx, ny);
+      await p.waitForSelector('#hoja-meta[open]');
+      expect(await texto(p, '#hoja-meta h2')).toBe('Editar meta');
+      await p.$eval('#hoja-meta', (d) => (d as HTMLDialogElement).close());
+
+      await tocar(p, '#metas', 'Editar');
+      await p.waitForSelector('#hoja-meta[open]');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('metas: el estado "Al día" va en verde y el botón Aporté es tenue; las acciones miden 44 px', async () => {
     const { p, cerrar } = await abrir();
     try {
@@ -1343,11 +1379,33 @@ suite('app en el navegador', () => {
 
       await ir(p, 'metas');
       await p.click('#nueva-meta');
-      expect(await texto(p, '#hoja-meta .lectura')).toBe('');
-      await p.type('#hoja-meta label:nth-of-type(2) input', '1250000');
-      expect(await texto(p, '#hoja-meta .lectura')).toBe('= $\u00a01.250.000');
-      await p.$eval('#hoja-meta label:nth-of-type(2) input', (i) => { (i as HTMLInputElement).value = 'abc'; i.dispatchEvent(new Event('input', { bubbles: true })); });
-      expect(await texto(p, '#hoja-meta .lectura')).toBe('');
+      const campoMonto = '#hoja-meta label:nth-of-type(2) input';
+      const valor = () => p.$eval(campoMonto, (i) => (i as HTMLInputElement).value);
+      expect(await p.$('#hoja-meta .lectura')).toBeNull();
+      await p.type(campoMonto, '1250000');
+      expect(await valor()).toBe('1.250.000');
+      await p.type(campoMonto, '.5');
+      expect(await valor()).toBe('1.250.000,5');
+      await p.type(campoMonto, '99');
+      expect(await valor()).toBe('1.250.000,59');
+      await p.$eval(campoMonto, (i) => { (i as HTMLInputElement).value = ''; });
+      await p.type(campoMonto, '100000');
+      expect(await valor()).toBe('100.000');
+      await p.keyboard.press('Backspace');
+      expect(await valor()).toBe('10.000');
+      await p.keyboard.press('Backspace');
+      await p.keyboard.press('Backspace');
+      await p.keyboard.press('Backspace');
+      expect(await valor()).toBe('10');
+      await p.type(campoMonto, 'abc');
+      expect(await valor()).toBe('10');
+      await p.$eval(campoMonto, (i) => { (i as HTMLInputElement).select(); });
+      await p.keyboard.type('250000');
+      expect(await valor()).toBe('250.000');
+      await p.$eval(campoMonto, (i) => { const x = i as HTMLInputElement; x.setSelectionRange(1, 1); });
+      await p.keyboard.type('9');
+      expect(await valor()).toBe('2.950.000');
+      expect(await p.$eval(campoMonto, (i) => (i as HTMLInputElement).selectionStart)).toBe(3);
     } finally { await cerrar(); }
   });
 

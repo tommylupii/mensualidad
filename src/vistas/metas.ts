@@ -1,4 +1,5 @@
 import { app, error, estado as avisar, persistir } from '../contexto';
+import { conectarMonto, formatearMonto } from '../monto';
 import * as dm from '../dbmetas';
 import { $, crear, fechaLarga, plataAuto, svg } from '../dom';
 import { montoACentavos } from '../logica';
@@ -43,13 +44,15 @@ function tarjeta(m: Meta, a: ReturnType<typeof avanceMeta>, hoy: Date) {
   const li = crear('li');
   li.className = `tarjeta meta meta-${a.estado}`;
 
-  const cabecera = crear('button');
+  const cabecera = crear('div');
   cabecera.className = 'meta-cabecera';
-  cabecera.setAttribute('aria-label', `Editar la meta ${m.nombre}`);
+  const nombre = crear('button', m.nombre);
+  nombre.className = 'meta-nombre';
+  nombre.setAttribute('aria-label', `Editar la meta ${m.nombre}`);
+  nombre.onclick = () => abrirEditor(m);
   const estado = crear('span', ROTULO_ESTADO[a.estado]);
   estado.className = 'meta-estado';
-  cabecera.append(crear('strong', m.nombre), estado);
-  cabecera.onclick = () => abrirEditor(m);
+  cabecera.append(nombre, estado);
 
   const montos = crear('p', `${pesos(a.aportado)} de ${pesos(a.objetivo)}`);
   montos.className = 'meta-montos';
@@ -148,8 +151,9 @@ function abrirEditor(meta: Meta | null) {
   form.noValidate = true;
   const nombre = campo('Nombre', 'text', meta?.nombre ?? '', { maxLength: 40, placeholder: 'Por ejemplo, Viaje' });
   nombre.input.autocapitalize = 'sentences';
-  const monto = campo('Monto a ahorrar, en pesos', 'text', meta ? String(meta.centavos / 100).replace('.', ',') : '', { placeholder: '100000' });
+  const monto = campo('Monto a ahorrar, en pesos', 'text', meta ? formatearMonto(String(meta.centavos / 100).replace('.', ','), 0).texto : '', { placeholder: '100.000' });
   monto.input.inputMode = 'decimal';
+  conectarMonto(monto.input);
   const fecha = campo('Fecha límite', 'date', meta?.fin ?? '', { min: fechaATexto(manana) });
   const inflacion = campo('Inflación mensual estimada, % (opcional)', 'text', meta?.inflacion ? String(meta.inflacion).replace('.', ',') : '', { placeholder: 'Sin ajuste' });
   inflacion.input.inputMode = 'decimal';
@@ -175,13 +179,8 @@ function abrirEditor(meta: Meta | null) {
   mensaje.className = 'error';
   mensaje.setAttribute('role', 'alert');
 
-  const lectura = crear('small');
-  lectura.className = 'suave lectura';
-  monto.rotulo.append(lectura);
-
   const actualizar = () => {
     const centavos = montoACentavos(monto.input.value);
-    lectura.textContent = centavos === null ? '' : `= ${pesos(centavos)}`;
     const fin = parseFecha(fecha.input.value);
     const porcentaje = leerPorcentaje(inflacion.input.value);
     if (centavos === null || !fin || diasEntre(hoy, fin) <= 0 || Number.isNaN(porcentaje) || porcentaje > 100) {

@@ -215,7 +215,8 @@ dialog.hoja-formulario .etiqueta-campo input { margin-top: 4px; color: var(--tex
 .tope-pasado .estado-tope { color: var(--gasto); font-weight: 600; }
 .pista-presupuesto { display: block; width: 100%; margin: 12px 0 0; padding: 0 4px; background: none; border: 0; color: var(--suave); font: inherit; font-size: 13px; text-align: left; }
 .meta { padding: 12px 16px; margin: 0 0 12px; }
-.meta-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 0; padding: 0; color: var(--texto); text-align: left; font-size: 17px; }
+.meta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.meta-nombre { min-width: 0; padding: 0; color: var(--texto); text-align: left; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .meta-estado { font-size: 13px; font-weight: 600; color: var(--suave); }
 .meta-montos { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 .meta svg { display: block; width: 100%; height: 8px; margin-top: .5rem; stroke: none; }
@@ -275,7 +276,6 @@ progress.avance { display: block; width: 100%; height: 6px; margin: 0 0 12px; ap
 progress.avance::-webkit-progress-bar { background: var(--pista); }
 progress.avance::-webkit-progress-value { background: var(--barra); border-radius: 3px; }
 progress.avance::-moz-progress-bar { background: var(--barra); border-radius: 3px; }
-.lectura { display: block; margin-top: 4px; min-height: 1.3em; }
 .seccion > summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
 .seccion > summary::-webkit-details-marker { display: none; }
 .seccion > summary h2 { flex: 1; margin-top: 1.25rem; }

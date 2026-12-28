@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tamanoMonto } from '../src/logica';
 import { inicialDe, tonoDe } from '../src/vistas/fila';
 
 describe('inicial del círculo de cada movimiento', () => {
@@ -29,5 +30,13 @@ describe('color de cada categoría', () => {
   it('las categorías iniciales no quedan todas en el mismo color', () => {
     const tonos = new Set(['supermercado', 'comidas', 'transporte', 'servicios', 'suscripciones', 'salud', 'ocio', 'ropa', 'hogar', 'educacion', 'otros'].map(tonoDe));
     expect(tonos.size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('tamaño del número grande del Resumen', () => {
+  it('achica el número cuanto más largo es', () => {
+    expect(tamanoMonto('$ 446.178')).toBe('normal');
+    expect(tamanoMonto('-$ 1.234.567')).toBe('largo');
+    expect(tamanoMonto('-$ 123.456.789,50')).toBe('muy-largo');
   });
 });

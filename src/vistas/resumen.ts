@@ -2,7 +2,7 @@ import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, nombreMes, plata, plataCorta, svg } from '../dom';
 import {
-  cuenta, desdeConteo, esGastoPendiente, reinicioMensual, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
+  cuenta, desdeConteo, esGastoPendiente, reinicioMensual, tamanoMonto, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
   sumarPeriodo, totales,
 } from '../logica';
 import { abrirDetalle } from './detalle';
@@ -38,7 +38,9 @@ export function dibujarResumen() {
   const monedas = monedasDeGastos(todos, yo);
   const principal = monedas[0] ?? porMoneda[0]?.[0] ?? 'ARS';
   const t = porMoneda.find(([m]) => m === principal)?.[1] ?? { ingresos: 0, gastos: 0, ahorro: 0 };
-  $('resumen-ahorro').textContent = plata(t.ahorro, principal);
+  const ahorro = plata(t.ahorro, principal);
+  $('resumen-ahorro').textContent = ahorro;
+  $('resumen-ahorro').dataset.tamano = tamanoMonto(ahorro);
   $('resumen-ingresos').textContent = plataCorta(t.ingresos, principal);
   $('resumen-gastos').textContent = plataCorta(t.gastos, principal);
 

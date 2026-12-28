@@ -69,6 +69,23 @@ export const tipoDe = (m: Movimiento, yo: string): Tipo => m.tipoUsuario ?? tipo
 
 export const cuenta = (m: Movimiento) => m.estado === 'approved';
 
+export const esManual = (m: Movimiento) => m.fuente === 'manual';
+
+const dos = (n: number) => String(n).padStart(2, '0');
+
+export function aFechaLocal(d: Date): string {
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}T${dos(d.getHours())}:${dos(d.getMinutes())}`;
+}
+
+export function deFechaLocal(texto: string, ahora: Date): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(texto);
+  if (!m) return null;
+  const [anio, mes, dia, hora, min] = m.slice(1).map(Number);
+  const d = new Date(anio, mes - 1, dia, hora, min);
+  if (d.getFullYear() !== anio || d.getMonth() !== mes - 1 || d.getDate() !== dia || d.getHours() !== hora) return null;
+  return d.getTime() <= ahora.getTime() + 60_000 ? d.toISOString() : null;
+}
+
 export function mesDe(fecha: string): string {
   const d = new Date(fecha);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -169,6 +186,7 @@ const ETIQUETAS_OPERACION: Record<string, string> = {
   money_transfer: 'Transferencia',
   account_fund: 'Carga de saldo',
   partition_transfer: 'Reserva',
+  manual: 'A mano',
 };
 
 export const etiquetaOperacion = (operacion: string) => ETIQUETAS_OPERACION[operacion] ?? 'Movimiento';

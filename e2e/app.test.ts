@@ -773,6 +773,84 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('buscar y filtrar: por texto, monto, categoría y fechas, con el historial entero si no hay mes elegido', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length > 5, { timeout: 4000 });
+      const filas = () => p.$$eval('#lista .mov', (bs) => bs.map((b) => b.textContent!));
+      const buscar = async (t: string) => {
+        await p.$eval('#buscar', (e, v) => { (e as HTMLInputElement).value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, t);
+      };
+      const cuenta = () => texto(p, '#busqueda-cuenta');
+      const delMes = (await filas()).length;
+      expect(await visible(p, '#busqueda-aviso')).toBe(false);
+
+      await buscar('compra vieja');
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length === 1, { timeout: 4000 });
+      expect(await cuenta()).toBe('1 movimiento');
+      expect(await visible(p, '.selector')).toBe(false);
+      expect(await texto(p, '#alcance')).toBe('Todo el historial');
+
+      await buscar('SUPERMERCADO dia');
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length > 1, { timeout: 4000 });
+      expect((await filas()).every((f) => f.includes('Supermercado'))).toBe(true);
+      const monto = (await filas())[0].match(/−\$\s?([\d.]+)/)![1];
+      await buscar(monto);
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length >= 1, { timeout: 4000 });
+      expect((await filas()).every((f) => f.includes(monto))).toBe(true);
+
+      await buscar('zzzz');
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length === 0, { timeout: 4000 });
+      expect(await texto(p, '#lista')).toContain('Ningún movimiento coincide');
+
+      await p.click('#busqueda-limpiar');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length === n, { timeout: 4000 }, delMes);
+      expect(await visible(p, '.selector')).toBe(true);
+      expect(await p.$eval('#buscar', (e) => (e as HTMLInputElement).value)).toBe('');
+
+      await p.click('#filtros-abrir');
+      await tocar(p, '#hoja-filtros', 'Sin categoría');
+      expect(await texto(p, '#filtros-abrir')).toBe('Filtros (1)');
+      expect((await filas()).length).toBeGreaterThan(5);
+      await tocar(p, '#hoja-filtros', 'Todas');
+      await tocar(p, '#hoja-filtros', 'Fechas');
+      const hoy = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+      await p.$eval('#hoja-filtros input[type=date]', (e, v) => { (e as HTMLInputElement).value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, hoy);
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length < n, { timeout: 4000 }, delMes);
+      expect(await texto(p, '#alcance')).toContain('Desde el');
+      expect(await texto(p, '#lista')).toContain('Gimnasio');
+      await tocar(p, '#hoja-filtros', 'Todo');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length > n, { timeout: 4000 }, delMes);
+      await tocar(p, '#hoja-filtros', 'Mes');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length === n, { timeout: 4000 }, delMes);
+      expect(await visible(p, '.selector')).toBe(true);
+      await tocar(p, '#hoja-filtros', 'Listo');
+      await cerrada(p, 'hoja-filtros');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('empezar a contar desde un movimiento elegido en Movimientos', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-reiniciar');
+      await tocar(p, '#hoja-conteo', 'Elegir otro movimiento');
+      await cerrada(p, 'hoja-conteo');
+      expect(await visible(p, '#vista-movs')).toBe(true);
+      await abrirMovimiento(p, 'Gimnasio');
+      await tocar(p, '#hoja', 'Empezar a contar desde acá');
+      await cerrada(p, 'hoja');
+      expect(await texto(p, '#estado')).toContain('desde ese movimiento');
+      await ir(p, 'resumen');
+      expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('ajustes: el interruptor de empezar de cero cada mes cambia el Resumen y se recuerda', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

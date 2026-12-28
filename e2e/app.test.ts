@@ -692,7 +692,7 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#resumen-comparacion')).not.toContain('Contando desde');
 
       await p.click('#resumen-reiniciar');
-      await p.$$eval('#hoja-conteo .fila-boton', (bs) => (bs[0] as HTMLElement).click());
+      await p.$$eval('#hoja-conteo .fila-boton', (bs) => (bs[bs.length - 1] as HTMLElement).click());
       await cerrada(p, 'hoja-conteo');
       expect(await texto(p, '#estado')).toContain('desde ese movimiento');
       expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');

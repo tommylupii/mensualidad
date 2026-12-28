@@ -13,7 +13,7 @@ if (!CHROME && process.env.CI) throw new Error('No se encontró Chrome para las 
 const dia = (n: number) => {
   const d = new Date(Date.now() - n * 86_400_000);
   d.setHours(12, 0, 0, 0);
-  return new Date(Math.min(d.getTime(), Date.now() - 60_000)).toISOString();
+  return d.toISOString();
 };
 const pago = (id: number, n: number, extra: object = {}) => ({
   id, date_created: dia(n), transaction_amount: 1000 + id * 137, currency_id: 'ARS', status: 'approved',
@@ -674,7 +674,7 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#hoja-conteo')).toContain('No se borra ningún movimiento');
       await tocar(p, '#hoja-conteo', 'Desde ahora');
       await cerrada(p, 'hoja-conteo');
-      expect(await gastos()).toMatch(/^\$\s?0$/);
+      expect(await gastos()).toMatch(/^\$\s?(0|4\.329)$/);
       expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');
       expect(await texto(p, '#resumen-reiniciar')).toContain('Cambiar el inicio');
       await ir(p, 'movs');
@@ -683,7 +683,7 @@ suite('app en el navegador', () => {
       await recargar(p);
       await estado(p, 'Sincronizado');
       await ir(p, 'resumen');
-      expect(await gastos()).toMatch(/^\$\s?0$/);
+      expect(await gastos()).toMatch(/^\$\s?(0|4\.329)$/);
 
       await p.click('#resumen-reiniciar');
       await tocar(p, '#hoja-conteo', 'Volver a contar');

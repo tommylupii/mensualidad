@@ -273,6 +273,41 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('movimientos: sin píldoras, el tipo se filtra desde Filtros y el título se distingue de las fechas', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      expect(await p.$('#filtros')).toBeNull();
+      expect(await p.$$eval('#vista-movs .ficha', (e) => e.length)).toBe(1);
+      const estilos = await p.evaluate(() => {
+        const titulo = getComputedStyle(document.querySelector('.cabecera-lista h2')!);
+        const fecha = getComputedStyle(document.querySelector('#lista h2')!);
+        return { titulo: [parseFloat(titulo.fontSize), titulo.textTransform], fecha: [parseFloat(fecha.fontSize), fecha.textTransform] };
+      });
+      expect(estilos.titulo[0]).toBeGreaterThan(estilos.fecha[0] as number);
+      expect(estilos.titulo[1]).toBe('none');
+      expect(estilos.fecha[1]).toBe('uppercase');
+      const boton = await p.$eval('#nuevo-movimiento', (b) => getComputedStyle(b).backgroundColor);
+      expect(boton).toBe('rgb(198, 244, 50)');
+
+      const delMes = await p.$$eval('#lista .mov', (e) => e.length);
+      await p.click('#filtros-abrir');
+      await tocar(p, '#hoja-filtros', 'Ingresos');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length < n, { timeout: 4000 }, delMes);
+      expect(await texto(p, '#filtros-abrir')).toBe('Filtros (1)');
+      expect(await texto(p, '#lista')).toContain('Sueldo');
+      expect(await texto(p, '#lista')).not.toContain('Gimnasio');
+      expect(await visible(p, '#alcance')).toBe(false);
+      await tocar(p, '#hoja-filtros', 'Gastos');
+      await p.waitForFunction(() => !document.getElementById('lista')!.textContent!.includes('Sueldo'), { timeout: 4000 });
+      await tocar(p, '#hoja-filtros', 'Limpiar filtros y búsqueda');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length === n, { timeout: 4000 }, delMes);
+      expect(await texto(p, '#filtros-abrir')).toBe('Filtros');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('presupuesto: fija topes, avisa al acercarse y al pasarse, y se restaura desde una copia', async () => {
     const { p, problemas, cerrar } = await abrir();
     const fijarTope = async (texto: string) => {
@@ -1057,7 +1092,7 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
-  it('los toques tienen al menos 44 px y los filtros se ven deslizables', async () => {
+  it('los toques tienen al menos 44 px', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {
       await conectar(p);
@@ -1070,13 +1105,12 @@ suite('app en el navegador', () => {
         const abajo = document.elementFromPoint(x, r.bottom + m - 1);
         return Math.max(r.height + 2 * m, 0) >= 44 && !!arriba && !!abajo && (arriba === e || e.contains(arriba)) && (abajo === e || e.contains(abajo));
       }), margen);
-      expect(await alcanza('#filtros .ficha', 4)).toBe(true);
       const flechas = await p.$$eval('#vista-movs .selector button', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
       for (const [w, h] of flechas) { expect(w).toBeGreaterThanOrEqual(44); expect(h).toBeGreaterThanOrEqual(44); }
-      expect(await p.$eval('#filtros', (f) => getComputedStyle(f).maskImage)).toContain('linear-gradient');
-      await p.$eval('#filtros', (f) => { f.scrollLeft = f.scrollWidth; });
-      const ultimo = await p.$eval('#filtros .ficha:last-child', (b) => b.getBoundingClientRect().right);
-      expect(ultimo).toBeLessThanOrEqual(390 - 28);
+      const { width, height } = await p.$eval('#nuevo-movimiento', (b) => b.getBoundingClientRect().toJSON());
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(44);
+      expect(await alcanza('#filtros-abrir', 4)).toBe(true);
 
       await abrirMovimiento(p, 'Gimnasio');
       await editar(p);

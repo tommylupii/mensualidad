@@ -1,11 +1,11 @@
 import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, crearVacio, etiquetaDia, nombreMes, plataCorta } from '../dom';
-import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, esGastoPendiente, mesDe, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
+import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, mesDe, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
 import { abrirDetalle } from './detalle';
 import { filaMovimiento } from './fila';
 
-type Filtro = 'todos' | 'gasto' | 'ingreso' | 'traspaso' | 'pendientes';
+type Filtro = 'todos' | 'gasto' | 'ingreso' | 'traspaso';
 
 type Alcance = 'mes' | 'fechas' | 'todo';
 
@@ -17,6 +17,8 @@ const estado: { mes: string; filtro: Filtro; texto: string; categoria: string | 
 
 const hayBusqueda = () => estado.texto.trim() !== '' || estado.categoria !== null || estado.desde !== '' || estado.hasta !== '';
 
+const hayFiltros = () => hayBusqueda() || estado.filtro !== 'todos';
+
 function alcanceActual(): Alcance {
   if (estado.alcance) return estado.alcance;
   if (estado.desde || estado.hasta) return 'fechas';
@@ -24,7 +26,7 @@ function alcanceActual(): Alcance {
 }
 
 function limpiarBusqueda() {
-  Object.assign(estado, { texto: '', categoria: null, alcance: null, desde: '', hasta: '' });
+  Object.assign(estado, { texto: '', filtro: 'todos', categoria: null, alcance: null, desde: '', hasta: '' });
   $<HTMLInputElement>('buscar').value = '';
 }
 
@@ -57,7 +59,6 @@ export function iniciarMovimientos() {
 
 function pasaFiltro(m: Movimiento, yo: string) {
   if (estado.filtro === 'todos') return true;
-  if (estado.filtro === 'pendientes') return esGastoPendiente(m, yo);
   return tipoDe(m, yo) === estado.filtro;
 }
 
@@ -80,7 +81,7 @@ export function dibujarMovimientos() {
   const rotuloAlcance = $('alcance');
   rotuloAlcance.hidden = alcance === 'mes';
   rotuloAlcance.textContent = textoAlcance();
-  const activos = (estado.categoria !== null ? 1 : 0) + (estado.desde || estado.hasta ? 1 : 0) + (estado.alcance === 'todo' ? 1 : 0);
+  const activos = (estado.filtro !== 'todos' ? 1 : 0) + (estado.categoria !== null ? 1 : 0) + (estado.desde || estado.hasta ? 1 : 0) + (estado.alcance === 'todo' ? 1 : 0);
   $('filtros-abrir').textContent = activos ? `Filtros (${activos})` : 'Filtros';
   const resumen = [...totales(delMes, yo)];
   $('totales').replaceChildren(...(resumen.length ? resumen : [['ARS', { ingresos: 0, gastos: 0, ahorro: 0 }] as const]).map(([moneda, t]) => {
@@ -95,20 +96,9 @@ export function dibujarMovimientos() {
     return tarjeta;
   }));
 
-  const pendientes = delMes.filter((m) => esGastoPendiente(m, yo)).length;
-  const opciones: [Filtro, string][] = [['todos', 'Todos'], ['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['traspaso', 'Traspasos'],
-    ['pendientes', pendientes ? `Sin categoría (${pendientes})` : 'Sin categoría']];
-  $('filtros').replaceChildren(...opciones.map(([valor, texto]) => {
-    const b = crear('button', texto);
-    b.className = 'ficha';
-    b.setAttribute('aria-pressed', String(estado.filtro === valor));
-    b.onclick = () => { estado.filtro = valor; dibujarMovimientos(); };
-    return b;
-  }));
-
   const todosVisibles = delMes.filter((m) => pasaFiltro(m, yo));
   const visibles = todosVisibles.slice(0, LIMITE);
-  const aviso = hayBusqueda() || alcance !== 'mes';
+  const aviso = hayFiltros() || alcance !== 'mes';
   $('busqueda-aviso').hidden = !aviso;
   $('busqueda-cuenta').textContent = todosVisibles.length === 1 ? '1 movimiento'
     : todosVisibles.length > LIMITE ? `${todosVisibles.length} movimientos · se muestran los primeros ${LIMITE}` : `${todosVisibles.length} movimientos`;
@@ -139,6 +129,16 @@ function abrirFiltros() {
       b.onclick = () => { estado.alcance = valor; if (valor !== 'fechas') { estado.desde = ''; estado.hasta = ''; } redibujar(); };
       segmentos.append(b);
     }
+    const tipos = crear('div');
+    tipos.className = 'segmentos';
+    tipos.setAttribute('role', 'group');
+    tipos.setAttribute('aria-label', 'Tipo');
+    for (const [texto, valor] of [['Todos', 'todos'], ['Gastos', 'gasto'], ['Ingresos', 'ingreso'], ['Traspasos', 'traspaso']] as [string, Filtro][]) {
+      const b = crear('button', texto);
+      b.setAttribute('aria-pressed', String(estado.filtro === valor));
+      b.onclick = () => { estado.filtro = valor; redibujar(); };
+      tipos.append(b);
+    }
     const partes: Node[] = [crear('h2', 'Filtros'), crear('h3', 'Período'), segmentos];
 
     if (alcance === 'fechas') {
@@ -167,7 +167,7 @@ function abrirFiltros() {
       return b;
     };
     fichas.append(ficha('Todas', null), ficha('Sin categoría', SIN_CATEGORIA), ...bd.listarCategorias(app.db).map((c) => ficha(c.nombre, c.id)));
-    partes.push(crear('h3', 'Categoría'), fichas);
+    partes.push(crear('h3', 'Tipo'), tipos, crear('h3', 'Categoría'), fichas);
 
     const listo = crear('button', 'Listo');
     listo.className = 'boton';

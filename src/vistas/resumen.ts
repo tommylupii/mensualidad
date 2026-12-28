@@ -2,7 +2,7 @@ import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, nombreMes, plata, plataCorta, svg } from '../dom';
 import {
-  cuenta, desdeConteo, esGastoPendiente, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
+  cuenta, desdeConteo, esGastoPendiente, reinicioMensual, gastoMesYMesPrevio, gastosDe, inicioPeriodo, mesDe, monedasDeGastos, porCategoria,
   sumarPeriodo, totales,
 } from '../logica';
 import { abrirDetalle } from './detalle';
@@ -26,11 +26,13 @@ export function dibujarResumen() {
   const nombres = new Map(bd.listarCategorias(app.db).map((c) => [c.id, c.nombre]));
   const ahora = new Date();
   const mes = mesDe(ahora.toISOString());
-  const pivote = desdeConteo(bd.leer(app.db, 'conteo_desde'), ahora);
+  const mensual = reinicioMensual(bd.leer(app.db, 'reinicio_mensual'));
+  const pivote = desdeConteo(bd.leer(app.db, 'conteo_desde'), ahora, mensual);
   const contados = pivote ? todos.filter((m) => Date.parse(m.fecha) >= pivote.getTime()) : todos;
-  const delMes = contados.filter((m) => mesDe(m.fecha) === mes);
+  const delMes = mensual ? contados.filter((m) => mesDe(m.fecha) === mes) : contados;
 
-  $('resumen-mes').textContent = nombreMes(ahora);
+  $('resumen-mes').textContent = mensual ? nombreMes(ahora) : pivote ? `Desde el ${fechaYHora(pivote, { day: 'numeric', month: 'short' })}` : 'Todo el historial';
+  $('resumen-ahorro-rotulo').textContent = mensual ? 'Ahorro del mes' : 'Ahorro acumulado';
 
   const porMoneda = [...totales(delMes, yo)];
   const monedas = monedasDeGastos(todos, yo);

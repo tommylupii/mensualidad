@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/mensualidad/apple-touch-icon.png">
   <title>Mensualidad</title>
-  <script type="module" crossorigin src="/mensualidad/assets/index-C4-GuNpo.js"></script>
+  <script type="module" crossorigin src="/mensualidad/assets/index-C_oTrkXe.js"></script>
   <link rel="stylesheet" crossorigin href="/mensualidad/assets/index-Bz3sDDn-.css">
 <link rel="manifest" href="/mensualidad/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/mensualidad/registerSW.js"></script></head>
 <body>
@@ -29,7 +29,7 @@
     <section class="tarjeta tarjeta-hero">
       <small class="suave" id="resumen-mes"></small>
       <p class="total" id="resumen-ahorro"></p>
-      <p class="suave">Ahorro del mes</p>
+      <p class="suave" id="resumen-ahorro-rotulo">Ahorro del mes</p>
       <div class="dos">
         <div><small class="suave">Ingresos</small><strong class="ingreso" id="resumen-ingresos"></strong></div>
         <div><small class="suave">Gastos</small><strong class="gasto" id="resumen-gastos"></strong></div>
@@ -137,6 +137,13 @@
       <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
       <div class="fila"><button id="restaurar" disabled>Restaurar copia…</button>
         <input id="importar" type="file" accept="application/json,.json" hidden></div>
+    </div>
+
+    <h2 class="titulo-grupo">Resumen</h2>
+    <div class="grupo">
+      <label class="fila tarjeta"><span>Empezar de cero cada mes
+        <small class="suave">Apagado, el Resumen suma de corrido y el inicio que elijas no vence.</small></span>
+        <input id="reinicio-mensual" type="checkbox" checked></label>
     </div>
 
     <h2 class="titulo-grupo titulo-con-accion">

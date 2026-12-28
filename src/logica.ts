@@ -282,9 +282,14 @@ export function montoACentavos(texto: string): number | null {
   return centavos > 0 && Number.isSafeInteger(centavos) ? centavos : null;
 }
 
-export function desdeConteo(valor: string, ahora: Date): Date | null {
+export function reinicioMensual(valor: string): boolean {
+  return valor !== '0';
+}
+
+export function desdeConteo(valor: string, ahora: Date, mensual = true): Date | null {
   const t = Date.parse(valor);
   if (!valor || !Number.isFinite(t)) return null;
   const pivote = new Date(t);
-  return pivote >= inicioPeriodo('mes', ahora) && pivote <= ahora ? pivote : null;
+  if (pivote > ahora) return null;
+  return !mensual || pivote >= inicioPeriodo('mes', ahora) ? pivote : null;
 }

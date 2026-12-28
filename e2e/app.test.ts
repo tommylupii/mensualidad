@@ -700,6 +700,35 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('ajustes: el interruptor de empezar de cero cada mes cambia el Resumen y se recuerda', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      const prendido = () => p.$eval('#reinicio-mensual', (e) => (e as HTMLInputElement).checked);
+      expect(await prendido()).toBe(true);
+      await p.click('#reinicio-mensual');
+      expect(await prendido()).toBe(false);
+      await ir(p, 'resumen');
+      await p.waitForFunction(() => document.querySelector('#resumen-mes')?.textContent === 'Todo el historial');
+      expect(await texto(p, '#resumen-ahorro-rotulo')).toBe('Ahorro acumulado');
+      await p.click('#resumen-reiniciar');
+      expect(await texto(p, '#hoja-conteo')).toContain('sin vencer');
+      await tocar(p, '#hoja-conteo', 'Desde ahora');
+      await cerrada(p, 'hoja-conteo');
+      expect(await texto(p, '#resumen-mes')).toContain('Desde el');
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'ajustes');
+      expect(await prendido()).toBe(false);
+      await p.click('#reinicio-mensual');
+      await ir(p, 'resumen');
+      await p.waitForFunction(() => document.querySelector('#resumen-ahorro-rotulo')?.textContent === 'Ahorro del mes');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('el mensaje de estado se borra al cambiar de pestaña y solo, pasado un rato', async () => {
     const { p, cerrar } = await abrir();
     try {
@@ -722,7 +751,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'ajustes');
       const titulos = await p.$$eval('#vista-ajustes h2', (hs) => hs.map((h) => h.textContent!.replace('+', '').trim()));
-      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Categorías', 'Reglas']);
+      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Resumen', 'Categorías', 'Reglas']);
       expect(await p.$eval('#importar', (i) => (i as HTMLInputElement).hidden)).toBe(true);
       const [selector] = await Promise.all([p.waitForFileChooser(), p.click('#restaurar')]);
       await selector.cancel();

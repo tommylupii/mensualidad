@@ -1,15 +1,22 @@
 import { app, error, guardando, persistir } from '../contexto';
 import * as bd from '../db';
 import { $, crear, plataCorta } from '../dom';
-import { montoACentavos } from '../logica';
+import { montoACentavos, reinicioMensual } from '../logica';
 
 export function iniciarAjustes() {
+  const reinicio = $<HTMLInputElement>('reinicio-mensual');
+  reinicio.onchange = async () => {
+    bd.escribir(app.db, 'reinicio_mensual', reinicio.checked ? '1' : '0');
+    await persistir().catch(() => undefined);
+    app.refrescar();
+  };
   $('nueva-categoria').onclick = () => abrirEditor(null);
   const hoja = $<HTMLDialogElement>('hoja-categoria');
   hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });
 }
 
 export function dibujarCategorias() {
+  $<HTMLInputElement>('reinicio-mensual').checked = reinicioMensual(bd.leer(app.db, 'reinicio_mensual'));
   const usos = new Map<string, number>();
   for (const m of bd.listar(app.db)) if (m.categoria) usos.set(m.categoria, (usos.get(m.categoria) ?? 0) + 1);
   const topes = bd.listarTopes(app.db);

@@ -707,10 +707,15 @@ suite('app en el navegador', () => {
       await ir(p, 'ajustes');
       const prendido = () => p.$eval('#reinicio-mensual', (e) => (e as HTMLInputElement).checked);
       expect(await prendido()).toBe(true);
+      await ir(p, 'resumen');
+      const gastosMes = await texto(p, '#resumen-gastos');
+      await ir(p, 'ajustes');
       await p.click('#reinicio-mensual');
       expect(await prendido()).toBe(false);
       await ir(p, 'resumen');
       await p.waitForFunction(() => document.querySelector('#resumen-mes')?.textContent === 'Todo el historial');
+      expect(await texto(p, '#resumen-comparacion')).toBe('Contando todo el historial');
+      expect(await texto(p, '#resumen-gastos')).not.toBe(gastosMes);
       expect(await texto(p, '#resumen-ahorro-rotulo')).toBe('Ahorro acumulado');
       await p.click('#resumen-reiniciar');
       expect(await texto(p, '#hoja-conteo')).toContain('sin vencer');

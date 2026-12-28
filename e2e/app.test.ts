@@ -1055,6 +1055,36 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('no hay zoom: campos de al menos 16 px, doble toque desactivado y la vista fija', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      expect(await p.$eval('meta[name="viewport"]', (m) => m.getAttribute('content'))).toMatch(/maximum-scale=1/);
+      const chico = () => p.$$eval('dialog input, dialog select, dialog textarea, main input, main select', (es) =>
+        es.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id || e.outerHTML.slice(0, 60)));
+      const sinManipulacion = () => p.$$eval('dialog, dialog *, main, main *, svg *', (es) =>
+        es.filter((e) => getComputedStyle(e).touchAction !== 'manipulation').map((e) => e.tagName));
+
+      await ir(p, 'metas');
+      await p.click('#nueva-meta');
+      await p.waitForSelector('#hoja-meta[open]');
+      expect(await chico()).toEqual([]);
+      expect(await sinManipulacion()).toEqual([]);
+      await p.$eval('#hoja-meta', (d) => (d as HTMLDialogElement).close());
+
+      await ir(p, 'movs');
+      await p.click('#nuevo-movimiento');
+      await p.waitForSelector('#hoja-manual[open]');
+      expect(await chico()).toEqual([]);
+      await p.$eval('#hoja-manual', (d) => (d as HTMLDialogElement).close());
+
+      await p.click('#filtros-abrir');
+      await p.waitForSelector('#hoja-filtros[open]');
+      expect(await chico()).toEqual([]);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('metas: el estado "Al día" va en verde y el botón Aporté es tenue; las acciones miden 44 px', async () => {
     const { p, cerrar } = await abrir();
     try {

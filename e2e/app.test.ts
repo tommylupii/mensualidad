@@ -121,7 +121,7 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#resumen-pendientes-texto')).toBe(`${GASTOS_PENDIENTES} gastos sin categoría`);
       expect(await visible(p, '#resumen-pendientes')).toBe(true);
       expect(await texto(p, '#resumen-ingresos')).toContain('450.000');
-      expect(await p.$('#lista img, #resumen-ultimos img')).toBeNull();
+      expect(await p.$('#lista img')).toBeNull();
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });
@@ -243,6 +243,36 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('el resumen es breve: solo la tarjeta y los avisos', async () => {
+    const { p, problemas, cerrar } = await abrir([CENA]);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      expect(await p.$$eval('#vista-resumen h2, #vista-resumen ul, #vista-resumen .mov', (e) => e.length)).toBe(0);
+      for (const id of ['resumen-presupuesto', 'resumen-categorias', 'resumen-ultimos', 'resumen-ver-todos']) {
+        expect(await p.$(`#${id}`)).toBeNull();
+      }
+      expect(await visible(p, '#resumen-avisos')).toBe(true);
+      expect(await visible(p, '#resumen-pendientes')).toBe(true);
+      const coherente = () => p.$eval('#resumen-avisos', (a) => (a as HTMLElement).hidden === ![...a.children].some((c) => !(c as HTMLElement).hidden));
+      expect(await coherente()).toBe(true);
+
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Cena amigos');
+      await editar(p);
+      await tocar(p, '#hoja', 'Marcar como deuda');
+      await p.type('#hoja-deuda input[type="text"]', 'Ana');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-deuda');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-deudas')).toBe(true);
+      expect(await coherente()).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('presupuesto: fija topes, avisa al acercarse y al pasarse, y se restaura desde una copia', async () => {
     const { p, problemas, cerrar } = await abrir();
     const fijarTope = async (texto: string) => {
@@ -250,16 +280,16 @@ suite('app en el navegador', () => {
       await p.$eval('#hoja-categoria label input', (i, t) => { (i as HTMLInputElement).value = t; }, texto);
       await p.keyboard.press('Enter');
     };
-    const fila = () => p.$eval('#resumen-presupuesto li', (li) => ({ clase: li.className, texto: li.textContent ?? '' }));
+    const fila = () => p.$eval('#presupuesto-graf li', (li) => ({ clase: li.className, texto: li.textContent ?? '' }));
     try {
       await conectar(p);
-      await ir(p, 'resumen');
-      expect(await visible(p, '#resumen-presupuesto')).toBe(false);
-      expect(await visible(p, '#resumen-presupuesto-titulo')).toBe(false);
-      expect(await visible(p, '#resumen-presupuesto-pista')).toBe(true);
-      await p.click('#resumen-presupuesto-pista');
+      await ir(p, 'graf');
+      expect(await visible(p, '#presupuesto-graf')).toBe(false);
+      expect(await visible(p, '#presupuesto-graf-titulo')).toBe(false);
+      expect(await visible(p, '#presupuesto-graf-pista')).toBe(true);
+      await p.click('#presupuesto-graf-pista');
       expect(await visible(p, '#vista-ajustes')).toBe(true);
-      await ir(p, 'resumen');
+      await ir(p, 'graf');
 
       await ir(p, 'movs');
       await p.$$eval('#lista .mov', (bs) => (bs.find((b) => b.textContent!.includes('Gimnasio')) as HTMLElement).click());
@@ -279,32 +309,32 @@ suite('app en el navegador', () => {
 
       await fijarTope('2.000');
       expect(await p.$$eval('#cats small', (s) => s.map((x) => x.textContent))).toEqual([expect.stringContaining('2.000')]);
-      await ir(p, 'resumen');
-      expect(await visible(p, '#resumen-presupuesto-pista')).toBe(false);
+      await ir(p, 'graf');
+      expect(await visible(p, '#presupuesto-graf-pista')).toBe(false);
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-pasado'), texto: expect.stringContaining('Te pasaste') });
       expect((await fila()).texto).toContain(String(GIMNASIO - 2000));
-      expect(await texto(p, '#resumen-presupuesto')).toContain('Sin categoría');
+      expect(await texto(p, '#presupuesto-graf')).toContain('Sin categoría');
 
       await ir(p, 'ajustes');
       await fijarTope('3500');
-      await ir(p, 'resumen');
+      await ir(p, 'graf');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-cerca'), texto: expect.stringContaining('Casi en el tope') });
 
       await ir(p, 'ajustes');
       await fijarTope('10000');
-      await ir(p, 'resumen');
+      await ir(p, 'graf');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok'), texto: expect.stringContaining('Quedan') });
 
       await recargar(p);
       await estado(p, 'Sincronizado');
-      await ir(p, 'resumen');
+      await ir(p, 'graf');
       expect(await fila()).toMatchObject({ clase: expect.stringContaining('tope-ok') });
 
       await ir(p, 'ajustes');
       await fijarTope('');
-      await ir(p, 'resumen');
-      expect(await visible(p, '#resumen-presupuesto-pista')).toBe(true);
-      expect(await p.$eval('#resumen-presupuesto', (e) => (e as HTMLElement).hidden)).toBe(true);
+      await ir(p, 'graf');
+      expect(await visible(p, '#presupuesto-graf-pista')).toBe(true);
+      expect(await p.$eval('#presupuesto-graf', (e) => (e as HTMLElement).hidden)).toBe(true);
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });
@@ -1393,9 +1423,6 @@ suite('app en el navegador', () => {
       const hora = /\b\d{2}:\d{2}\b/;
       await ir(p, 'movs');
       expect(await p.$$eval('#lista .mov-sub', (s) => s.every((e) => /^\d{2}:\d{2} · /.test(e.textContent ?? '')) && s.length > 0)).toBe(true);
-      await ir(p, 'resumen');
-      expect(await p.$$eval('#resumen-ultimos .mov-sub', (s) => s.every((e) => /^\d{1,2} [a-z]{3}\.?, \d{2}:\d{2} · /.test(e.textContent ?? '')) && s.length > 0)).toBe(true);
-      await ir(p, 'movs');
       await abrirMovimiento(p, 'Gimnasio');
       expect(await texto(p, '#hoja')).toMatch(/\d{1,2} de [a-z]+, 12:00 ·/);
       expect(await texto(p, '#hoja')).toMatch(hora);

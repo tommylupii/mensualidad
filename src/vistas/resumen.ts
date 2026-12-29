@@ -1,16 +1,22 @@
 import { app } from '../contexto';
 import * as bd from '../db';
-import { $, fechaYHora, nombreMes, plata, plataCorta } from '../dom';
+import { $, fechaYHora, nombreMes, plata, plataAuto, plataCorta, svg } from '../dom';
+import * as dm from '../dbmetas';
+import { totalMetas } from '../metas';
 import {
   cuenta, desdeConteo, esGastoPendiente, reinicioMensual, tamanoMonto, gastoMesYMesPrevio, gastosDe, mesDe, monedasDeGastos,
   totales,
 } from '../logica';
+import { abrirDetalle } from './detalle';
 import { candidatosAhora } from './detalle-aporte';
+import { filaMovimiento } from './fila';
 import { abrirRevision } from './revision';
 import { abrirConteo } from './conteo';
 
-export function iniciarResumen(alCategorizar: () => void) {
+export function iniciarResumen(alCategorizar: () => void, alVerTodos: () => void, alVerMetas: () => void) {
   $('resumen-categorizar').onclick = alCategorizar;
+  $('resumen-ver-todos').onclick = alVerTodos;
+  $('resumen-metas-ver').onclick = alVerMetas;
   $('resumen-revisar').onclick = abrirRevision;
   $('resumen-reiniciar').onclick = abrirConteo;
 }
@@ -58,4 +64,24 @@ export function dibujarResumen() {
   $('resumen-aportes-texto').textContent = posibles === 1 ? '1 traspaso para revisar' : `${posibles} traspasos para revisar`;
   const avisos = $('resumen-avisos');
   avisos.hidden = ![...avisos.children].some((c) => !(c as HTMLElement).hidden);
+
+  const metas = dm.listarMetas(app.db);
+  const resumenMetas = $('resumen-metas');
+  resumenMetas.hidden = metas.length === 0;
+  if (metas.length) {
+    const t = totalMetas(metas, dm.listarAportes(app.db), ahora);
+    const pesos = (centavos: number) => plataAuto(centavos / 100, 'ARS');
+    $('resumen-metas-montos').textContent = `${pesos(t.aportado)} de ${pesos(t.objetivo)}`;
+    const barra = $('resumen-metas-barra');
+    barra.replaceChildren(
+      svg('rect', { class: 'pista', width: '100%', height: 8, rx: 4 }),
+      svg('rect', { class: 'relleno', width: `${Math.min(Math.max(t.porcentaje, 1), 100)}%`, height: 8, rx: 4 }),
+    );
+    $('resumen-metas-nota').textContent = `${Math.floor(t.porcentaje)}% de ${metas.length === 1 ? '1 meta' : `${metas.length} metas`}`;
+  }
+
+  const nombres = new Map(bd.listarCategorias(app.db).map((c) => [c.id, c.nombre]));
+  $('resumen-ultimos').replaceChildren(...todos.slice(0, 6).map((m) =>
+    filaMovimiento(m, yo, nombres, () => abrirDetalle(m.id), true)));
+  $('resumen-ultimos').hidden = todos.length === 0;
 }

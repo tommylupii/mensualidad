@@ -1,3 +1,4 @@
+import { alEmpezarDeCero } from './topes';
 import { app, estado, guardando, persistir } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
@@ -88,6 +89,7 @@ function pintar() {
         hoja.close();
         app.refrescar();
         estado('El Resumen cuenta desde ese movimiento.');
+        alEmpezarDeCero();
       };
       botones.push(editar, contar);
     } else botones.push(editar);

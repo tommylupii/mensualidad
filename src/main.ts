@@ -21,6 +21,7 @@ import { iniciarManual } from './vistas/manual';
 import { actualizarPeriodos } from './dbperiodos';
 import { iniciarHojas } from './hojas';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
+import { iniciarTopes, revisarMesNuevo } from './vistas/topes';
 
 function dibujarTodo() {
   const y = window.scrollY;
@@ -68,6 +69,7 @@ async function iniciar() {
   iniciarReglas();
   iniciarDeudas();
   iniciarConteo();
+  iniciarTopes();
   iniciarManual();
   iniciarCategorizar();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
@@ -121,6 +123,7 @@ async function iniciar() {
   dibujarGraficos();
 
   estado('Listo.');
+  void revisarMesNuevo();
   document.addEventListener('visibilitychange', () => { void sincronizarAlVolver(); });
   await sincronizar();
 }

@@ -181,6 +181,17 @@ export function cortarPeriodos(previo: EstadoPeriodo, actual: EstadoPeriodo): Tr
   return tramos;
 }
 
+export const claveMes = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+export function accionTopesDelMes(
+  ultimoMes: string, ahora: Date, mensual: boolean, hayTopes: boolean, preguntar: boolean,
+): 'nada' | 'marcar' | 'preguntar' {
+  const mes = claveMes(ahora);
+  if (ultimoMes === mes) return 'nada';
+  if (ultimoMes === '') return 'marcar';
+  return mensual && hayTopes && preguntar ? 'preguntar' : 'marcar';
+}
+
 export function barrasDiarias(gastos: Gasto[], desde: Date, hasta: Date): Barra[] {
   const tramos: Barra[] = [];
   for (let d = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate()); d < hasta; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {

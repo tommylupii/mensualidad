@@ -1,3 +1,4 @@
+import { conectarMonto, formatearMonto } from '../monto';
 import { app, error, guardando, persistir } from '../contexto';
 import * as bd from '../db';
 import { $, crear, plataCorta } from '../dom';
@@ -57,8 +58,9 @@ function abrirEditor(categoria: bd.Categoria | null) {
   const campoTope = document.createElement('input');
   campoTope.type = 'text';
   campoTope.inputMode = 'decimal';
+  conectarMonto(campoTope);
   campoTope.placeholder = 'Sin tope';
-  campoTope.value = topeActual === undefined ? '' : String(topeActual / 100).replace('.', ',');
+  campoTope.value = topeActual === undefined ? '' : formatearMonto(String(topeActual / 100).replace('.', ','), 0).texto;
   etiquetaTope.append(campoTope);
   const mensaje = crear('p');
   mensaje.className = 'error';

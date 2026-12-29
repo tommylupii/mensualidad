@@ -1,3 +1,4 @@
+import { conectarMonto, formatearMonto } from '../monto';
 import { app, estado, guardando, persistir } from '../contexto';
 import * as bd from '../db';
 import * as dd from '../dbdeudas';
@@ -112,7 +113,8 @@ export function abrirDeudaEditor(movimiento: string) {
   const monto = document.createElement('input');
   monto.type = 'text';
   monto.inputMode = 'decimal';
-  monto.value = String((existente?.centavos ?? total) / 100).replace('.', ',');
+  conectarMonto(monto);
+  monto.value = formatearMonto(String((existente?.centavos ?? total) / 100).replace('.', ','), 0).texto;
   etiquetaMonto.append(monto);
 
   const mensaje = crear('p');
@@ -275,6 +277,7 @@ function tarjetaDeuda(
   const campo = document.createElement('input');
   campo.type = 'text';
   campo.inputMode = 'decimal';
+  conectarMonto(campo);
   campo.placeholder = 'Monto';
   campo.setAttribute('aria-label', debo ? 'Monto devuelto' : 'Monto cobrado');
   const mensaje = crear('p');

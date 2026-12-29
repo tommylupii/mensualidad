@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desdeConteo, reinicioMensual } from '../src/logica';
+import { barrasDiarias, desdeActual, desdeConteo, reinicioMensual } from '../src/logica';
 
 const ahora = new Date(2027, 0, 20, 15, 0, 0);
 
@@ -38,5 +38,52 @@ describe('inicio del conteo del Resumen', () => {
     expect(reinicioMensual('')).toBe(true);
     expect(reinicioMensual('1')).toBe(true);
     expect(reinicioMensual('0')).toBe(false);
+  });
+});
+
+describe('período actual', () => {
+  const ahora = new Date(2027, 2, 15, 12, 0, 0);
+
+  it('con reinicio mensual y sin conteo es el mes en curso', () => {
+    const r = desdeActual('', '1', ahora);
+    expect(r.tipo).toBe('mes');
+    expect(r.desde).toEqual(new Date(2027, 2, 1));
+  });
+
+  it('con reinicio mensual y un conteo de este mes cuenta desde el conteo', () => {
+    const pivote = new Date(2027, 2, 9, 8, 0, 0);
+    const r = desdeActual(pivote.toISOString(), '1', ahora);
+    expect(r.tipo).toBe('conteo');
+    expect(r.desde).toEqual(pivote);
+  });
+
+  it('con reinicio mensual, un conteo de un mes anterior ya no vale', () => {
+    const r = desdeActual(new Date(2027, 0, 9).toISOString(), '1', ahora);
+    expect(r.tipo).toBe('mes');
+  });
+
+  it('sin reinicio mensual cuenta todo el historial o desde el conteo, aunque sea viejo', () => {
+    expect(desdeActual('', '0', ahora)).toEqual({ desde: null, tipo: 'todo' });
+    const viejo = new Date(2026, 5, 1);
+    expect(desdeActual(viejo.toISOString(), '0', ahora)).toEqual({ desde: viejo, tipo: 'conteo' });
+  });
+
+  it('un conteo en el futuro no se tiene en cuenta', () => {
+    expect(desdeActual(new Date(2027, 5, 1).toISOString(), '0', ahora).tipo).toBe('todo');
+  });
+});
+
+describe('barras diarias', () => {
+  const gasto = (dia: number, hora: number, centavos: number) => ({ t: new Date(2027, 2, dia, hora).getTime(), centavos, categoria: null });
+
+  it('hay una barra por día, desde el día de inicio hasta antes del límite', () => {
+    const b = barrasDiarias([gasto(2, 10, 1000), gasto(2, 20, 500), gasto(4, 9, 2000)], new Date(2027, 2, 2, 15), new Date(2027, 2, 6));
+    expect(b).toHaveLength(4);
+    expect(b.map((x) => x.total)).toEqual([15, 0, 20, 0]);
+    expect(b[0].desde).toEqual(new Date(2027, 2, 2));
+  });
+
+  it('sin días no hay barras', () => {
+    expect(barrasDiarias([], new Date(2027, 2, 6), new Date(2027, 2, 6))).toEqual([]);
   });
 });

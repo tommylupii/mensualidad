@@ -152,6 +152,24 @@ export function sumarPeriodo(p: Periodo, inicio: Date, n: number): Date {
   return x;
 }
 
+export type TipoActual = 'conteo' | 'mes' | 'todo';
+
+export function desdeActual(conteo: string, reinicio: string, ahora: Date): { desde: Date | null; tipo: TipoActual } {
+  const mensual = reinicioMensual(reinicio);
+  const pivote = desdeConteo(conteo, ahora, mensual);
+  if (pivote) return { desde: pivote, tipo: 'conteo' };
+  return mensual ? { desde: inicioPeriodo('mes', ahora), tipo: 'mes' } : { desde: null, tipo: 'todo' };
+}
+
+export function barrasDiarias(gastos: Gasto[], desde: Date, hasta: Date): Barra[] {
+  const tramos: Barra[] = [];
+  for (let d = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate()); d < hasta; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const siguiente = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    tramos.push({ desde: d, hasta: siguiente, total: totalEntre(gastos, d, siguiente) });
+  }
+  return tramos;
+}
+
 export const totalEntre = (gastos: Gasto[], desde: Date, hasta: Date): number =>
   gastos.reduce((s, g) => (g.t >= desde.getTime() && g.t < hasta.getTime() ? s + g.centavos : s), 0) / 100;
 

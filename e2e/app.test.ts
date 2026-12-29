@@ -317,6 +317,79 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('movimientos arranca en el período actual y el resto de las divisiones quedan como opciones', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      const filas = () => p.$$eval('#lista .mov', (bs) => bs.length);
+      const mes = await filas();
+      expect(await texto(p, '#alcance')).toMatch(/^Período actual · \S+ de \d{4}$/);
+      expect(await visible(p, '.selector')).toBe(false);
+      expect(await texto(p, '#filtros-abrir')).toBe('Filtros');
+      expect(await visible(p, '#busqueda-aviso')).toBe(false);
+
+      await p.click('#filtros-abrir');
+      const segmentos = await p.$$eval('#hoja-filtros .segmentos:first-of-type button', (bs) => bs.map((b) => [b.textContent, b.getAttribute('aria-pressed')]));
+      expect(segmentos).toEqual([['Actual', 'true'], ['Mes', 'false'], ['Fechas', 'false'], ['Todo', 'false']]);
+      await tocar(p, '#hoja-filtros', 'Todo');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length > n, { timeout: 4000 }, mes);
+      await tocar(p, '#hoja-filtros', 'Mes');
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length === n, { timeout: 4000 }, mes);
+      expect(await visible(p, '.selector')).toBe(true);
+      expect(await texto(p, '#filtros-abrir')).toBe('Filtros (1)');
+      await tocar(p, '#hoja-filtros', 'Actual');
+      await p.waitForFunction(() => !(document.querySelector('.selector') as HTMLElement).offsetParent, { timeout: 4000 });
+      expect(await texto(p, '#filtros-abrir')).toBe('Filtros');
+      await tocar(p, '#hoja-filtros', 'Listo');
+      await cerrada(p, 'hoja-filtros');
+
+      await ir(p, 'ajustes');
+      await p.click('#reinicio-mensual');
+      await ir(p, 'movs');
+      await p.waitForFunction(() => document.getElementById('alcance')!.textContent === 'Período actual · Todo el historial', { timeout: 4000 });
+      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length > n, { timeout: 4000 }, mes);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('gráficos arranca en el período actual, por día, y Semana, Mes y Año siguen como opciones', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      const botones = await p.$$eval('#periodos button', (bs) => bs.map((b) => [b.textContent, b.getAttribute('aria-pressed')]));
+      expect(botones).toEqual([['Actual', 'true'], ['Semana', 'false'], ['Mes', 'false'], ['Año', 'false']]);
+      expect(await visible(p, '#anterior')).toBe(false);
+      expect(await visible(p, '#siguiente')).toBe(false);
+      expect(await texto(p, '#rotulo')).toMatch(/^\S+ de \d{4}$/);
+      const hoy = new Date().getDate();
+      expect(await p.$$eval('#grafico-tiempo .barra, #grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBeGreaterThanOrEqual(hoy);
+      expect(await p.$$eval('#grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBe(hoy);
+      const totalActual = await texto(p, '#total-graf');
+
+      await p.click('#periodos [data-periodo="mes"]');
+      expect(await visible(p, '#anterior')).toBe(true);
+      expect(await texto(p, '#total-graf')).toBe(totalActual);
+      await p.click('#periodos [data-periodo="actual"]');
+      expect(await visible(p, '#anterior')).toBe(false);
+
+      const caja = (await (await p.$('#grafico-tiempo'))!.boundingBox())!;
+      const toque = await p.touchscreen.touchStart(caja.x + 100, caja.y + caja.height / 2);
+      for (let i = 1; i <= 5; i++) await toque.move(caja.x + 100 + i * 40, caja.y + caja.height / 2);
+      await toque.end();
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(await texto(p, '#rotulo')).toMatch(/^\S+ de \d{4}$/);
+
+      await ir(p, 'ajustes');
+      await p.click('#reinicio-mensual');
+      await ir(p, 'graf');
+      expect(await texto(p, '#rotulo')).toBe('Todo el historial');
+      expect(await p.$$eval('#grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBeGreaterThan(hoy);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('presupuesto: fija topes, avisa al acercarse y al pasarse, y se restaura desde una copia', async () => {
     const { p, problemas, cerrar } = await abrir();
     const fijarTope = async (texto: string) => {
@@ -757,7 +830,12 @@ suite('app en el navegador', () => {
       expect(await texto(p, '#resumen-comparacion')).toContain('Contando desde el');
       expect(await texto(p, '#resumen-reiniciar')).toContain('Cambiar el inicio');
       await ir(p, 'movs');
-      expect(await p.$$eval('#lista .mov', (bs) => bs.length)).toBeGreaterThan(5);
+      expect(await texto(p, '#alcance')).toContain('Período actual · Desde el');
+      await p.click('#filtros-abrir');
+      await tocar(p, '#hoja-filtros', 'Todo');
+      await p.waitForFunction(() => document.querySelectorAll('#lista .mov').length > 5, { timeout: 4000 });
+      await tocar(p, '#hoja-filtros', 'Listo');
+      await cerrada(p, 'hoja-filtros');
 
       await recargar(p);
       await estado(p, 'Sincronizado');
@@ -881,7 +959,8 @@ suite('app en el navegador', () => {
 
       await p.click('#busqueda-limpiar');
       await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length === n, { timeout: 4000 }, delMes);
-      expect(await visible(p, '.selector')).toBe(true);
+      expect(await visible(p, '.selector')).toBe(false);
+      expect(await texto(p, '#alcance')).toContain('Período actual');
       expect(await p.$eval('#buscar', (e) => (e as HTMLInputElement).value)).toBe('');
 
       await p.click('#filtros-abrir');
@@ -1114,6 +1193,10 @@ suite('app en el navegador', () => {
         const abajo = document.elementFromPoint(x, r.bottom + m - 1);
         return Math.max(r.height + 2 * m, 0) >= 44 && !!arriba && !!abajo && (arriba === e || e.contains(arriba)) && (abajo === e || e.contains(abajo));
       }), margen);
+      await p.click('#filtros-abrir');
+      await tocar(p, '#hoja-filtros', 'Mes');
+      await tocar(p, '#hoja-filtros', 'Listo');
+      await cerrada(p, 'hoja-filtros');
       const flechas = await p.$$eval('#vista-movs .selector button', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
       for (const [w, h] of flechas) { expect(w).toBeGreaterThanOrEqual(44); expect(h).toBeGreaterThanOrEqual(44); }
       const { width, height } = await p.$eval('#nuevo-movimiento', (b) => b.getBoundingClientRect().toJSON());

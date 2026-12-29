@@ -2,13 +2,14 @@ import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, fechaLarga, nombreMes, plata, svg } from '../dom';
 import {
-  barras, deslizamiento, escalaEje, etiquetaEje, gastosDe, inicioPeriodo, monedasDeGastos, porCategoria, sumarPeriodo, totalEntre,
+  barras, barrasDiarias, deslizamiento, escalaEje, etiquetaEje, gastosDe, inicioPeriodo, monedasDeGastos, porCategoria, sumarPeriodo, totalEntre,
   type Barra, type Periodo,
 } from '../logica';
+import { periodoActual } from './periodo';
 import { dibujarPresupuesto } from './presupuesto';
 
-export const grafico: { periodo: Periodo; inicio: Date; moneda: string } = {
-  periodo: 'mes', inicio: inicioPeriodo('mes', new Date()), moneda: '',
+export const grafico: { periodo: Periodo | 'actual'; inicio: Date; moneda: string } = {
+  periodo: 'actual', inicio: inicioPeriodo('mes', new Date()), moneda: '',
 };
 
 function nombreCategoria(id: string | null, nombres: Map<string, string>) {
@@ -56,11 +57,12 @@ function dibujarBarras(barrasPeriodo: Barra[], moneda: string) {
     });
     hijos.push(golpe);
 
-    const cadaCuantos = barrasPeriodo.length > 12 ? 5 : 1;
+    const cadaCuantos = barrasPeriodo.length > 12 ? Math.ceil(barrasPeriodo.length / 7) : 1;
     if (i % cadaCuantos === 0) {
-      const etiqueta = barrasPeriodo.length === 12
+      const etiqueta = lienzo.dataset.periodo === 'anio'
         ? fechaLarga(b.desde, { month: 'short' })
-        : barrasPeriodo.length === 7 ? fechaLarga(b.desde, { weekday: 'short' }) : String(b.desde.getDate());
+        : barrasPeriodo.length === 7 ? fechaLarga(b.desde, { weekday: 'short' })
+        : barrasPeriodo.length > 45 ? fechaLarga(b.desde, { day: 'numeric', month: 'short' }) : String(b.desde.getDate());
       hijos.push(svg('text', { x: izquierda + i * ancho + ancho / 2, y: H - 5, 'text-anchor': 'middle' }, etiqueta));
     }
   });
@@ -84,35 +86,47 @@ export function dibujarGraficos() {
   selectMoneda.replaceChildren(...(monedas.length ? monedas : ['ARS']).map((m) => new Option(m, m, false, m === grafico.moneda)));
   selectMoneda.hidden = monedas.length < 2;
 
-  const { periodo, inicio, moneda } = grafico;
-  const fin = sumarPeriodo(periodo, inicio, 1);
-  const anterior = sumarPeriodo(periodo, inicio, -1);
+  const { periodo: modo, moneda } = grafico;
+  const esActual = modo === 'actual';
+  const periodo: Periodo = esActual ? 'mes' : modo;
+  const ahora = new Date();
   const gastos = gastosDe(todos, yo, moneda);
   const nombres = new Map(bd.listarCategorias(app.db).map((c) => [c.id, c.nombre]));
+  const actual = periodoActual(ahora);
+  const primero = gastos.reduce((m, g) => Math.min(m, g.t), ahora.getTime());
+  const inicio = esActual ? (actual.desde ?? new Date(primero)) : grafico.inicio;
+  const fin = esActual ? new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1) : sumarPeriodo(periodo, inicio, 1);
+  const anterior = sumarPeriodo(periodo, inicio, -1);
 
-  $('grafico-tiempo').dataset.periodo = periodo;
+  $('grafico-tiempo').dataset.periodo = modo;
   document.querySelectorAll<HTMLButtonElement>('#periodos button').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.periodo === periodo));
+    b.setAttribute('aria-pressed', String(b.dataset.periodo === modo));
   });
-  $('rotulo').textContent = periodo === 'anio' ? String(inicio.getFullYear())
+  $('rotulo').textContent = esActual ? actual.texto
+    : periodo === 'anio' ? String(inicio.getFullYear())
     : periodo === 'mes' ? nombreMes(inicio)
     : `${fechaLarga(inicio, { day: 'numeric', month: 'short' })} – ${fechaLarga(new Date(fin.getTime() - 1), { day: 'numeric', month: 'short' })}`;
+  $<HTMLButtonElement>('anterior').hidden = esActual;
+  $<HTMLButtonElement>('siguiente').hidden = esActual;
   $<HTMLButtonElement>('siguiente').disabled = fin.getTime() > Date.now();
 
   const total = totalEntre(gastos, inicio, fin);
   const previo = totalEntre(gastos, anterior, inicio);
-  const comparacion = previo === 0 ? 'Sin gastos en el período anterior'
+  const comparacion = esActual ? ''
+    : previo === 0 ? 'Sin gastos en el período anterior'
     : total === previo ? 'Igual que el período anterior'
     : `${Math.round(Math.abs(total - previo) / previo * 100)}% ${total > previo ? 'más' : 'menos'} que el período anterior (${plata(previo, moneda)})`;
   $('total-graf').textContent = plata(total, moneda);
   $('comparacion-graf').textContent = comparacion;
+  $('comparacion-graf').hidden = esActual;
 
-  const serie = barras(gastos, periodo, inicio);
+  const serie = esActual ? barrasDiarias(gastos, inicio, fin) : barras(gastos, periodo, inicio);
   dibujarBarras(serie, moneda);
   $('grafico-tiempo').setAttribute('aria-label', `Gastos por ${periodo === 'anio' ? 'mes' : 'día'}, total ${plata(total, moneda)}`);
 
   if (periodo === 'mes') {
-    const hay = dibujarPresupuesto('presupuesto-graf', 'presupuesto-graf-titulo', gastosDe(todos, yo, 'ARS'), nombres, inicio);
+    const mesDelPresupuesto = esActual ? inicioPeriodo('mes', ahora) : inicio;
+    const hay = dibujarPresupuesto('presupuesto-graf', 'presupuesto-graf-titulo', gastosDe(todos, yo, 'ARS'), nombres, mesDelPresupuesto);
     $('presupuesto-graf-pista').hidden = hay;
   } else {
     $('presupuesto-graf-pista').hidden = true;
@@ -143,13 +157,13 @@ export function dibujarGraficos() {
 export function iniciarGraficos() {
   document.querySelectorAll<HTMLButtonElement>('#periodos button').forEach((b) => {
     b.onclick = () => {
-      grafico.periodo = b.dataset.periodo as Periodo;
-      grafico.inicio = inicioPeriodo(grafico.periodo, new Date());
+      grafico.periodo = b.dataset.periodo as Periodo | 'actual';
+      grafico.inicio = inicioPeriodo(grafico.periodo === 'actual' ? 'mes' : grafico.periodo, new Date());
       dibujarGraficos();
     };
   });
-  $('anterior').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, -1); dibujarGraficos(); };
-  $('siguiente').onclick = () => { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, 1); dibujarGraficos(); };
+  $('anterior').onclick = () => { if (grafico.periodo !== 'actual') { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, -1); dibujarGraficos(); } };
+  $('siguiente').onclick = () => { if (grafico.periodo !== 'actual') { grafico.inicio = sumarPeriodo(grafico.periodo, grafico.inicio, 1); dibujarGraficos(); } };
   $('presupuesto-graf-pista').onclick = () => app.irA('ajustes');
   const lienzo = $('grafico-tiempo');
   let toque: { x: number; y: number; t: number } | null = null;
@@ -161,7 +175,7 @@ export function iniciarGraficos() {
     const fin = e.changedTouches[0];
     const sentido = deslizamiento(fin.clientX - toque.x, fin.clientY - toque.y, e.timeStamp - toque.t);
     toque = null;
-    if (sentido !== 0) $(sentido < 0 ? 'anterior' : 'siguiente').click();
+    if (sentido !== 0 && grafico.periodo !== 'actual') $(sentido < 0 ? 'anterior' : 'siguiente').click();
   });
   $('moneda').onchange = () => { grafico.moneda = $<HTMLSelectElement>('moneda').value; dibujarGraficos(); };
 }

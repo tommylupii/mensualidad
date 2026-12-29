@@ -11,6 +11,12 @@ export function iniciarAjustes() {
     await persistir().catch(() => undefined);
     app.refrescar();
   };
+  const cargas = $<HTMLInputElement>('cargas-ingreso');
+  cargas.onchange = async () => {
+    bd.escribir(app.db, 'cargas_ingreso', cargas.checked ? '1' : '0');
+    await persistir().catch(() => undefined);
+    app.refrescar();
+  };
   const preguntarTopes = $<HTMLInputElement>('preguntar-topes');
   preguntarTopes.onchange = async () => {
     bd.escribir(app.db, 'preguntar_topes', preguntarTopes.checked ? '1' : '0');
@@ -24,6 +30,7 @@ export function iniciarAjustes() {
 export function dibujarCategorias() {
   $<HTMLInputElement>('reinicio-mensual').checked = reinicioMensual(bd.leer(app.db, 'reinicio_mensual'));
   $<HTMLInputElement>('preguntar-topes').checked = bd.leer(app.db, 'preguntar_topes') !== '0';
+  $<HTMLInputElement>('cargas-ingreso').checked = bd.leer(app.db, 'cargas_ingreso') !== '0';
   const usos = new Map<string, number>();
   for (const m of bd.listar(app.db)) if (m.categoria) usos.set(m.categoria, (usos.get(m.categoria) ?? 0) + 1);
   const topes = bd.listarTopes(app.db);

@@ -1318,6 +1318,40 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('una carga de saldo «Bank Transfer» suma a Ingresos, se puede apagar en Ajustes y lo manual manda', async () => {
+    const carga = pago(20, 2, { description: 'Bank Transfer', operation_type: 'account_fund', payer_id: 111, collector_id: 111, transaction_amount: 100000 });
+    const { p, problemas, cerrar } = await abrir([carga]);
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      expect(await texto(p, '#resumen-ingresos')).toContain('550.000');
+
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Bank Transfer');
+      expect(await texto(p, '#hoja')).toContain('Ingreso');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+
+      await ir(p, 'ajustes');
+      expect(await p.$eval('#cargas-ingreso', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      await p.click('#cargas-ingreso');
+      await p.waitForFunction(() => document.getElementById('resumen-ingresos')!.textContent!.includes('450.000'));
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Bank Transfer');
+      expect(await texto(p, '#hoja')).toContain('Traspaso');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'ajustes');
+      expect(await p.$eval('#cargas-ingreso', (i) => (i as HTMLInputElement).checked)).toBe(false);
+      await p.click('#cargas-ingreso');
+      await p.waitForFunction(() => document.getElementById('resumen-ingresos')!.textContent!.includes('550.000'));
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('conteo: Empezar de cero pone el Resumen en cero desde ahora, o desde un movimiento, y se puede volver', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

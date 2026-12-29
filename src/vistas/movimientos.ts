@@ -3,11 +3,12 @@ import * as bd from '../db';
 import { $, crear, crearVacio, etiquetaDia, nombreMes, plataCorta } from '../dom';
 import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, mesDe, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
 import { abrirDetalle } from './detalle';
+import { periodoActual } from './periodo';
 import { filaMovimiento } from './fila';
 
 type Filtro = 'todos' | 'gasto' | 'ingreso' | 'traspaso';
 
-type Alcance = 'mes' | 'fechas' | 'todo';
+type Alcance = 'actual' | 'mes' | 'fechas' | 'todo';
 
 const LIMITE = 300;
 
@@ -22,7 +23,7 @@ const hayFiltros = () => hayBusqueda() || estado.filtro !== 'todos';
 function alcanceActual(): Alcance {
   if (estado.alcance) return estado.alcance;
   if (estado.desde || estado.hasta) return 'fechas';
-  return hayBusqueda() ? 'todo' : 'mes';
+  return hayBusqueda() ? 'todo' : 'actual';
 }
 
 function limpiarBusqueda() {
@@ -37,6 +38,8 @@ const fechaCorta = (iso: string) => {
 
 function textoAlcance(): string {
   const alcance = alcanceActual();
+  if (alcance === 'actual') return `Período actual · ${periodoActual().texto}`;
+  if (alcance === 'mes') return 'Un mes del calendario';
   if (alcance === 'todo') return 'Todo el historial';
   if (estado.desde && estado.hasta) return `Del ${fechaCorta(estado.desde)} al ${fechaCorta(estado.hasta)}`;
   if (estado.desde) return `Desde el ${fechaCorta(estado.desde)}`;
@@ -74,14 +77,16 @@ export function dibujarMovimientos() {
   $<HTMLButtonElement>('mes-siguiente').disabled = estado.mes >= actual;
 
   const alcance = alcanceActual();
-  const delAlcance = alcance === 'mes' ? todos.filter((m) => mesDe(m.fecha) === estado.mes)
+  const { desde: desdeActual } = periodoActual();
+  const delAlcance = alcance === 'actual' ? (desdeActual ? todos.filter((m) => Date.parse(m.fecha) >= desdeActual.getTime()) : todos)
+    : alcance === 'mes' ? todos.filter((m) => mesDe(m.fecha) === estado.mes)
     : alcance === 'fechas' ? todos.filter((m) => enRango(m, estado.desde, estado.hasta)) : todos;
   const delMes = delAlcance.filter((m) => coincideCategoria(m, estado.categoria) && coincideTexto(m, estado.texto));
   $('vista-movs').querySelector('.selector')!.toggleAttribute('hidden', alcance !== 'mes');
   const rotuloAlcance = $('alcance');
   rotuloAlcance.hidden = alcance === 'mes';
   rotuloAlcance.textContent = textoAlcance();
-  const activos = (estado.filtro !== 'todos' ? 1 : 0) + (estado.categoria !== null ? 1 : 0) + (estado.desde || estado.hasta ? 1 : 0) + (estado.alcance === 'todo' ? 1 : 0);
+  const activos = (estado.filtro !== 'todos' ? 1 : 0) + (estado.categoria !== null ? 1 : 0) + (estado.desde || estado.hasta ? 1 : 0) + (estado.alcance === 'todo' || estado.alcance === 'mes' ? 1 : 0);
   $('filtros-abrir').textContent = activos ? `Filtros (${activos})` : 'Filtros';
   const resumen = [...totales(delMes, yo)];
   $('totales').replaceChildren(...(resumen.length ? resumen : [['ARS', { ingresos: 0, gastos: 0, ahorro: 0 }] as const]).map(([moneda, t]) => {
@@ -98,7 +103,7 @@ export function dibujarMovimientos() {
 
   const todosVisibles = delMes.filter((m) => pasaFiltro(m, yo));
   const visibles = todosVisibles.slice(0, LIMITE);
-  const aviso = hayFiltros() || alcance !== 'mes';
+  const aviso = hayFiltros() || alcance !== 'actual';
   $('busqueda-aviso').hidden = !aviso;
   $('busqueda-cuenta').textContent = todosVisibles.length === 1 ? '1 movimiento'
     : todosVisibles.length > LIMITE ? `${todosVisibles.length} movimientos · se muestran los primeros ${LIMITE}` : `${todosVisibles.length} movimientos`;
@@ -123,7 +128,7 @@ function abrirFiltros() {
     segmentos.className = 'segmentos';
     segmentos.setAttribute('role', 'group');
     segmentos.setAttribute('aria-label', 'Período');
-    for (const [texto, valor] of [['Mes', 'mes'], ['Fechas', 'fechas'], ['Todo', 'todo']] as [string, Alcance][]) {
+    for (const [texto, valor] of [['Actual', 'actual'], ['Mes', 'mes'], ['Fechas', 'fechas'], ['Todo', 'todo']] as [string, Alcance][]) {
       const b = crear('button', texto);
       b.setAttribute('aria-pressed', String(alcance === valor));
       b.onclick = () => { estado.alcance = valor; if (valor !== 'fechas') { estado.desde = ''; estado.hasta = ''; } redibujar(); };

@@ -3,6 +3,7 @@ import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
 import { cuenta, desdeConteo, inicioPeriodo, reinicioMensual, tipoDe, tituloDe } from '../logica';
 import { textoMonto } from './fila';
+import { alEmpezarDeCero } from './topes';
 
 export function iniciarConteo() {
   const hoja = $<HTMLDialogElement>('hoja-conteo');
@@ -15,6 +16,7 @@ async function fijar(valor: string, mensaje: string) {
   app.refrescar();
   $<HTMLDialogElement>('hoja-conteo').close();
   estado(mensaje);
+  alEmpezarDeCero();
 }
 
 export function abrirConteo() {

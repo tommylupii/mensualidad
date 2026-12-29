@@ -312,3 +312,12 @@ dialog.hoja-formulario .rango .etiqueta-campo { flex: 1; }
 .cabecera-lista h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.6px; }
 .cabecera-lista button { flex: none; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: var(--boton); color: var(--sobre-boton); font-size: 32px; font-weight: 400; line-height: 1; box-shadow: 0 6px 18px color-mix(in srgb, var(--boton) 30%, transparent); }
 .cabecera-lista button:active { transform: scale(.94); opacity: .9; }
+
+dialog#hoja-topes .tope-decision { gap: 8px; padding: 8px 14px; }
+.tope-texto { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tope-texto small { color: var(--suave); font-size: 13px; }
+.decision { flex: none; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 22px; font-weight: 700; background: var(--pista); color: var(--suave); }
+.decision.quedar[aria-pressed="true"] { background: color-mix(in srgb, var(--ingreso) 22%, transparent); color: var(--ingreso); }
+.decision.quitar[aria-pressed="true"] { background: color-mix(in srgb, var(--gasto) 22%, transparent); color: var(--gasto); }
+.casilla-topes { margin-top: 12px; }
+dialog#hoja-topes .grupo { margin-bottom: 8px; }

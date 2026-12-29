@@ -132,3 +132,13 @@ export function restaurarPapelera(db: Database, entradas: unknown) {
     db.run('INSERT OR IGNORE INTO papelera VALUES (?,?,?)', [e.id, e.borrado, e.datos]);
   }
 }
+
+export function eliminadosAnteriores(db: Database): string[] {
+  return textos(filas(db, 'SELECT id FROM eliminados WHERE id NOT IN (SELECT id FROM papelera) ORDER BY id'), 'id');
+}
+
+export function liberarEliminadosAnteriores(db: Database): number {
+  const ids = eliminadosAnteriores(db);
+  for (const id of ids) db.run('DELETE FROM eliminados WHERE id=?', [id]);
+  return ids.length;
+}

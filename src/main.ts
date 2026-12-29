@@ -8,7 +8,7 @@ import { $ } from './dom';
 import { usuarioDesdeToken } from './logica';
 import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
-import { dibujarPapelera } from './vistas/papelera';
+import { dibujarPapelera, iniciarPapelera } from './vistas/papelera';
 import { dibujarReglas, iniciarReglas } from './vistas/reglas';
 import { dibujarDeudas, iniciarDeudas } from './vistas/deudas';
 import { iniciarConteo } from './vistas/conteo';
@@ -69,6 +69,7 @@ async function iniciar() {
   iniciarResumen(abrirCategorizar, () => mostrar('movs'), () => mostrar('metas'));
   iniciarDetalle();
   iniciarAjustes();
+  iniciarPapelera();
   iniciarMetas();
   iniciarAhorros();
   iniciarRevision();

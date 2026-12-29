@@ -1271,6 +1271,53 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('eliminar: los borrados antes de la papelera, o vencidos, se recuperan desde Mercado Pago', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#papelera-antiguos')).toBe(false);
+
+      await eliminarGimnasio(p);
+      await p.evaluateOnNewDocument(() => {
+        const Original = Date;
+        const salto = 35 * 86_400_000;
+        class Adelantada extends Original {
+          constructor(...a: unknown[]) {
+            if (a.length === 0) super(Original.now() + salto);
+            else super(...(a as [number]));
+          }
+          static now() { return Original.now() + salto; }
+        }
+        (window as unknown as { Date: unknown }).Date = Adelantada;
+      });
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#papelera')).toBe(false);
+      expect(await visible(p, '#papelera-antiguos')).toBe(true);
+      expect(await texto(p, '#recuperar-antiguos')).toBe('Recuperar 1 eliminados anteriores');
+      expect(await texto(p, '#papelera-antiguos')).toContain('Mercado Pago');
+
+      const buscar = async () => {
+        await ir(p, 'movs');
+        await p.$eval('#buscar', (i) => { (i as HTMLInputElement).value = 'Gimnasio'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+        await new Promise((ok) => setTimeout(ok, 300));
+        return hayGimnasio(p);
+      };
+      expect(await buscar()).toBe(false);
+
+      await ir(p, 'ajustes');
+      await p.$eval('#seccion-papelera', (d) => { (d as HTMLDetailsElement).open = true; });
+      await p.click('#recuperar-antiguos');
+      await p.waitForFunction(() => document.getElementById('estado')!.textContent!.includes('Volvieron'));
+      expect(await texto(p, '#estado')).toContain('Volvieron 1 de 1');
+      expect(await visible(p, '#papelera-antiguos')).toBe(false);
+      expect(await buscar()).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('conteo: Empezar de cero pone el Resumen en cero desde ahora, o desde un movimiento, y se puede volver', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

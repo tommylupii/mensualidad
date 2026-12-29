@@ -1,13 +1,34 @@
 import { app, error, estado, persistir } from '../contexto';
 import * as bd from '../db';
-import { listarPapelera, restaurarDePapelera } from '../dbpapelera';
+import { eliminadosAnteriores, liberarEliminadosAnteriores, listarPapelera, restaurarDePapelera } from '../dbpapelera';
 import { $, crear, fechaLarga } from '../dom';
 import { normalizarTipo, tituloDe, type Movimiento } from '../logica';
 import { textoMonto } from './fila';
+import { sincronizar } from '../sincronizar';
 
 const DIA = 86_400_000;
 
+export function iniciarPapelera() {
+  $('recuperar-antiguos').onclick = async () => {
+    if (app.ocupado) return;
+    if (!bd.leer(app.db, 'token')) { estado('Cargá tu token en Ajustes para recuperarlos desde Mercado Pago.'); return; }
+    const cantidad = liberarEliminadosAnteriores(app.db);
+    if (cantidad === 0) return;
+    const antes = bd.listar(app.db).length;
+    bd.escribir(app.db, 'ultima', '');
+    await persistir().catch(error);
+    app.refrescar();
+    await sincronizar();
+    if (bd.leer(app.db, 'ultima') === '') return;
+    const volvieron = bd.listar(app.db).length - antes;
+    estado(`Volvieron ${volvieron} de ${cantidad} movimientos eliminados.${volvieron < cantidad ? ' El resto no está en Mercado Pago.' : ''}`);
+  };
+}
+
 export function dibujarPapelera() {
+  const antiguos = eliminadosAnteriores(app.db).length;
+  $('papelera-antiguos').hidden = antiguos === 0;
+  $('recuperar-antiguos').textContent = `Recuperar ${antiguos} eliminados anteriores`;
   const yo = bd.leer(app.db, 'usuario');
   const ahora = Date.now();
   const lista = listarPapelera(app.db);

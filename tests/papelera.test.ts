@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as bd from '../src/db';
 import * as dd from '../src/dbdeudas';
 import * as dm from '../src/dbmetas';
-import { DIAS_PAPELERA, listarPapelera, restaurarDePapelera, vaciarPapeleraVieja } from '../src/dbpapelera';
+import { DIAS_PAPELERA, eliminadosAnteriores, liberarEliminadosAnteriores, listarPapelera, restaurarDePapelera, vaciarPapeleraVieja } from '../src/dbpapelera';
 import type { Movimiento } from '../src/logica';
 
 const YO = '111';
@@ -170,5 +170,32 @@ describe('papelera de movimientos eliminados', () => {
     bd.importar(destino, JSON.stringify({ ...JSON.parse(copia), papelera: [] }));
     expect(ids(destino)).toEqual([]);
     expect(listarPapelera(destino).map((e) => e.id)).toEqual(['1']);
+  });
+});
+
+describe('eliminados anteriores a la papelera', () => {
+  it('son los ocultos que ya no están en la papelera, y liberarlos deja que la sincronización los traiga', async () => {
+    const db = await nueva();
+    bd.guardar(db, [mov('1'), mov('2'), mov('3')]);
+    bd.eliminarMovimiento(db, '1', new Date('2027-01-01T12:00:00.000Z'));
+    bd.eliminarMovimiento(db, '2', hoy);
+    bd.eliminarMovimiento(db, 'viejo');
+    vaciarPapeleraVieja(db, new Date('2027-02-15T12:00:00.000Z'));
+    expect(eliminadosAnteriores(db)).toEqual(['1', 'viejo']);
+    expect(listarPapelera(db).map((e) => e.id)).toEqual(['2']);
+
+    bd.eliminarMovimiento(db, '3', new Date('2027-02-15T12:00:00.000Z'));
+    expect(eliminadosAnteriores(db)).toEqual(['1', 'viejo']);
+
+    expect(liberarEliminadosAnteriores(db)).toBe(2);
+    expect(eliminadosAnteriores(db)).toEqual([]);
+    expect([...bd.listarEliminados(db)].sort()).toEqual(['2', '3']);
+    bd.guardar(db, [mov('1'), mov('3'), mov('viejo')]);
+    expect(ids(db)).toEqual(['1', 'viejo']);
+  });
+
+  it('sin eliminados anteriores no hay nada que liberar', async () => {
+    const db = await nueva();
+    expect(liberarEliminadosAnteriores(db)).toBe(0);
   });
 });

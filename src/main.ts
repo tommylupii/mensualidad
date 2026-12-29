@@ -58,7 +58,7 @@ async function iniciar() {
 
   iniciarHojas();
   iniciarMovimientos();
-  iniciarResumen(abrirCategorizar);
+  iniciarResumen(abrirCategorizar, () => mostrar('movs'), () => mostrar('metas'));
   iniciarDetalle();
   iniciarAjustes();
   iniciarMetas();

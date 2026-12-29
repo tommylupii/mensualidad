@@ -108,3 +108,15 @@ export function leerPorcentaje(texto: string): number {
   if (!t) return 0;
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
+
+export function totalMetas(metas: readonly Meta[], aportes: readonly Aporte[], hoy: Date) {
+  let aportado = 0;
+  let objetivo = 0;
+  for (const meta of metas) {
+    const a = avanceMeta(meta, aportes, hoy);
+    aportado += Math.min(a.aportado, a.objetivo);
+    objetivo += a.objetivo;
+  }
+  const porcentaje = objetivo > 0 ? (aportado / objetivo) * 100 : 0;
+  return { cantidad: metas.length, aportado, objetivo, porcentaje };
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { plataAuto } from '../src/dom';
 import {
-  avanceMeta, cuotas, diasEntre, fechaATexto, leerPorcentaje, mesesEntre, objetivoEfectivo, parseFecha, periodos,
+  avanceMeta, totalMetas, cuotas, diasEntre, fechaATexto, leerPorcentaje, mesesEntre, objetivoEfectivo, parseFecha, periodos,
   type Aporte, type Meta,
 } from '../src/metas';
 
@@ -171,5 +171,34 @@ describe('plataAuto', () => {
     expect(plataAuto(0, 'ARS')).not.toContain(',');
     expect(plataAuto(7, 'ARS')).not.toContain(',');
     expect(plataAuto(-250.4, 'ARS')).not.toContain(',');
+  });
+});
+
+describe('total de todas las metas', () => {
+  const hoy = f('2027-02-01');
+
+  it('sin metas no hay nada que sumar', () => {
+    expect(totalMetas([], [], hoy)).toEqual({ cantidad: 0, aportado: 0, objetivo: 0, porcentaje: 0 });
+  });
+
+  it('suma lo aportado y los objetivos de todas las metas', () => {
+    const metas = [meta(), meta({ id: 'm2', centavos: 300000 })];
+    const aportes = [aporte(50000), aporte(100000, { meta: 'm2', id: 'b' })];
+    const t = totalMetas(metas, aportes, hoy);
+    expect(t).toMatchObject({ cantidad: 2, aportado: 150000, objetivo: 400000 });
+    expect(t.porcentaje).toBeCloseTo(37.5, 6);
+  });
+
+  it('lo que pasa del objetivo de una meta no tapa lo que falta en otra', () => {
+    const metas = [meta(), meta({ id: 'm2', centavos: 100000 })];
+    const t = totalMetas(metas, [aporte(250000)], hoy);
+    expect(t.aportado).toBe(100000);
+    expect(t.porcentaje).toBeCloseTo(50, 6);
+  });
+
+  it('usa el objetivo ajustado por inflación', () => {
+    const t = totalMetas([meta({ inflacion: 10 })], [], hoy);
+    expect(t.objetivo).toBe(avanceMeta(meta({ inflacion: 10 }), [], hoy).objetivo);
+    expect(t.objetivo).toBeGreaterThan(100000);
   });
 });

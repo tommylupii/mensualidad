@@ -453,6 +453,131 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  const fijarTopeDe = async (p: Page, categoria: string, monto: string) => {
+    await ir(p, 'ajustes');
+    await tocar(p, '#cats', categoria);
+    await p.$eval('#hoja-categoria label input', (i, t) => { (i as HTMLInputElement).value = t; }, monto);
+    await p.keyboard.press('Enter');
+    await cerrada(p, 'hoja-categoria');
+  };
+  const topesGuardados = (p: Page) => p.$$eval('#cats small', (s) => s.length);
+
+  it('al empezar de cero pregunta por los topes: se dejan o se sacan, y se puede no volver a preguntar', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await fijarTopeDe(p, 'Ocio', '2000');
+      await fijarTopeDe(p, 'Hogar', '3000');
+      expect(await topesGuardados(p)).toBe(2);
+
+      await ir(p, 'resumen');
+      await p.click('#resumen-reiniciar');
+      await tocar(p, '#hoja-conteo', 'Desde ahora');
+      await cerrada(p, 'hoja-conteo');
+      await p.waitForSelector('#hoja-topes[open]');
+      expect(await texto(p, '#hoja-topes')).toContain('Empezaste de cero');
+      const filas = await p.$$eval('#hoja-topes .tope-decision', (f) => f.map((x) => x.textContent));
+      expect(filas).toHaveLength(2);
+      expect(filas[0]).toContain('Hogar');
+      expect(filas[0]).toContain('3.000');
+      expect(await p.$$eval('#hoja-topes .quedar[aria-pressed="true"]', (b) => b.length)).toBe(2);
+      await p.click('#hoja-topes [aria-label="Sacar el tope de Hogar"]');
+      expect(await p.$eval('#hoja-topes [aria-label="Sacar el tope de Hogar"]', (b) => b.getAttribute('aria-pressed'))).toBe('true');
+      expect(await p.$eval('#hoja-topes [aria-label="Seguir con el tope de Hogar"]', (b) => b.getAttribute('aria-pressed'))).toBe('false');
+      await p.click('#hoja-topes .casilla-topes input');
+      await tocar(p, '#hoja-topes', 'Listo');
+      await cerrada(p, 'hoja-topes');
+
+      await ir(p, 'ajustes');
+      expect(await topesGuardados(p)).toBe(1);
+      expect(await texto(p, '#cats')).toContain('Ocio');
+      expect(await p.$eval('#preguntar-topes', (i) => (i as HTMLInputElement).checked)).toBe(false);
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'resumen');
+      await p.click('#resumen-reiniciar');
+      await tocar(p, '#hoja-conteo', 'Desde ahora');
+      await cerrada(p, 'hoja-conteo');
+      await new Promise((ok) => setTimeout(ok, 400));
+      expect(await p.$eval('#hoja-topes', (d) => (d as HTMLDialogElement).open)).toBe(false);
+
+      await ir(p, 'ajustes');
+      await p.click('#preguntar-topes');
+      await ir(p, 'resumen');
+      await p.click('#resumen-reiniciar');
+      await tocar(p, '#hoja-conteo', 'Desde ahora');
+      await p.waitForSelector('#hoja-topes[open]');
+      expect(await p.$$eval('#hoja-topes .tope-decision', (f) => f.length)).toBe(1);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('empezar a contar desde un movimiento también pregunta, y cerrar la pregunta no toca los topes', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      await p.click('#reinicio-mensual');
+      await fijarTopeDe(p, 'Ocio', '2000');
+      await ir(p, 'movs');
+      await p.click('#filtros-abrir');
+      await tocar(p, '#hoja-filtros', 'Todo');
+      await tocar(p, '#hoja-filtros', 'Listo');
+      await cerrada(p, 'hoja-filtros');
+      await abrirMovimiento(p, 'Netflix');
+      await tocar(p, '#hoja', 'Empezar a contar desde acá');
+      await cerrada(p, 'hoja');
+      await p.waitForSelector('#hoja-topes[open]');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja-topes');
+      await ir(p, 'ajustes');
+      expect(await topesGuardados(p)).toBe(1);
+      expect(await p.$eval('#preguntar-topes', (i) => (i as HTMLInputElement).checked)).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('al empezar un mes nuevo pregunta una sola vez por los topes', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await fijarTopeDe(p, 'Ocio', '2000');
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(await p.$eval('#hoja-topes', (d) => (d as HTMLDialogElement).open)).toBe(false);
+
+      await p.evaluateOnNewDocument(() => {
+        const Original = Date;
+        const salto = 40 * 86_400_000;
+        class Adelantada extends Original {
+          constructor(...a: unknown[]) {
+            if (a.length === 0) super(Original.now() + salto);
+            else super(...(a as [number]));
+          }
+          static now() { return Original.now() + salto; }
+        }
+        (window as unknown as { Date: unknown }).Date = Adelantada;
+      });
+      await recargar(p);
+      await p.waitForSelector('#hoja-topes[open]', { timeout: 15_000 });
+      expect(await texto(p, '#hoja-topes')).toContain('Empezó un mes nuevo');
+      expect(await texto(p, '#hoja-topes')).toContain('Ocio');
+      await p.click('#hoja-topes [aria-label="Sacar el tope de Ocio"]');
+      await tocar(p, '#hoja-topes', 'Listo');
+      await cerrada(p, 'hoja-topes');
+      await ir(p, 'ajustes');
+      expect(await topesGuardados(p)).toBe(0);
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await new Promise((ok) => setTimeout(ok, 400));
+      expect(await p.$eval('#hoja-topes', (d) => (d as HTMLDialogElement).open)).toBe(false);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('presupuesto: fija topes, avisa al acercarse y al pasarse, y se restaura desde una copia', async () => {
     const { p, problemas, cerrar } = await abrir();
     const fijarTope = async (texto: string) => {

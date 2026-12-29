@@ -14,6 +14,7 @@ import { iniciarConteo } from './vistas/conteo';
 import { dibujarGraficos, iniciarGraficos } from './vistas/graficos';
 import { iniciarDetalle, repintarDetalle } from './vistas/detalle';
 import { abrirCategorizar, iniciarCategorizar } from './vistas/categorizar';
+import { dibujarAhorros, iniciarAhorros } from './vistas/ahorros';
 import { dibujarMetas, iniciarMetas } from './vistas/metas';
 import { iniciarRevision } from './vistas/revision';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
@@ -31,6 +32,7 @@ function dibujarTodo() {
   dibujarMovimientos();
   dibujarGraficos();
   dibujarMetas();
+  dibujarAhorros();
   dibujarCategorias();
   dibujarReglas();
   repintarDetalle();
@@ -65,6 +67,7 @@ async function iniciar() {
   iniciarDetalle();
   iniciarAjustes();
   iniciarMetas();
+  iniciarAhorros();
   iniciarRevision();
   iniciarReglas();
   iniciarDeudas();

@@ -129,7 +129,7 @@ function tarjeta(m: Meta, a: ReturnType<typeof avanceMeta>, hoy: Date) {
   return li;
 }
 
-function campo(etiqueta: string, tipo: string, valor: string, ajustes: Partial<HTMLInputElement> = {}) {
+export function campo(etiqueta: string, tipo: string, valor: string, ajustes: Partial<HTMLInputElement> = {}) {
   const rotulo = crear('label', etiqueta);
   rotulo.className = 'etiqueta-campo';
   const input = document.createElement('input');

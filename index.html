@@ -127,6 +127,12 @@
       <span class="vacio-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg></span>
       <p>Todavía no tenés metas. Tocá + para crear la primera y ver cuánto ahorrar por día, semana o mes.</p>
     </div>
+    <h2 class="titulo-grupo titulo-con-accion">
+      <span>Ahorro periódico</span>
+      <button id="nuevo-ahorro" aria-label="Agregar ahorro periódico">+</button>
+    </h2>
+    <ul id="ahorros"></ul>
+    <p id="ahorros-vacio" class="suave">Fijá un monto para ahorrar cada día, semana o mes, sin total ni fecha. Tocá + para crear el primero.</p>
   </main>
 
   <main id="vista-ajustes" hidden>
@@ -179,6 +185,7 @@
   <dialog id="hoja-categoria" class="hoja-formulario" aria-label="Categoría"></dialog>
   <dialog id="hoja-regla" class="hoja-formulario" aria-label="Regla del comercio"></dialog>
   <dialog id="hoja-meta" class="hoja-formulario" aria-label="Meta de ahorro"></dialog>
+  <dialog id="hoja-ahorro" class="hoja-formulario" aria-label="Ahorro periódico"></dialog>
   <dialog id="hoja-aporte" class="hoja-formulario" aria-label="Aportes a la meta"></dialog>
   <dialog id="categorizar" aria-label="Categorizar gastos"></dialog>
   <dialog id="hoja" aria-label="Detalle del movimiento"></dialog>

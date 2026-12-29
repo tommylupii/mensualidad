@@ -748,6 +748,108 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  const numero = (t: string) => Number(t.replace(/[^\d]/g, ''));
+
+  it('gráficos: ingresos, ambos, lo que sobró, ritmo del mes y listas de mayores gastos y comercios', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      const botones = await p.$$eval('#vistas-graf button', (bs) => bs.map((b) => [b.textContent, b.getAttribute('aria-pressed')]));
+      expect(botones).toEqual([['Gastos', 'true'], ['Ingresos', 'false'], ['Ambos', 'false']]);
+      expect(await p.$$eval('#grafico-tiempo .barra.ingreso', (b) => b.length)).toBe(0);
+
+      expect(await texto(p, '#neto-total')).toContain('429.273');
+      expect(await texto(p, '#neto-nota')).toContain('450.000');
+      expect(await p.$eval('#neto-total', (e) => e.className)).toContain('positivo');
+      expect(await p.$$eval('#grafico-neto rect.positiva', (r) => r.length)).toBeGreaterThan(0);
+
+      expect(await visible(p, '#ritmo-graf')).toBe(true);
+      expect(await texto(p, '#ritmo-promedio')).toMatch(/por día en promedio/);
+      expect(await texto(p, '#ritmo-proyeccion')).toContain('A este ritmo cerrás el mes en');
+      const diario = numero(await texto(p, '#ritmo-promedio'));
+      expect(diario).toBeGreaterThan(0);
+
+      const montos = await p.$$eval('#grandes-graf .mov-monto', (m) => m.map((x) => x.textContent ?? ''));
+      expect(montos.length).toBeGreaterThan(1);
+      expect(montos.length).toBeLessThanOrEqual(5);
+      const valores = montos.map(numero);
+      expect(valores).toEqual([...valores].sort((a, b) => b - a));
+      await p.$eval('#grandes-graf .mov', (b) => (b as HTMLElement).click());
+      await p.waitForSelector('#hoja[open]');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+
+      const comercios = await texto(p, '#comercios-graf');
+      expect(comercios).toContain('Supermercado Día');
+      expect(comercios).toContain('2 veces');
+
+      await p.click('#vistas-graf [data-vista="ingresos"]');
+      expect(await texto(p, '#etiqueta-graf')).toBe('Ingresos');
+      expect(await texto(p, '#total-graf')).toContain('450.000');
+      expect(await p.$$eval('#grafico-tiempo .barra.ingreso', (b) => b.length)).toBeGreaterThan(0);
+      expect(await visible(p, '#categorias-graf')).toBe(false);
+      expect(await visible(p, '#comercios-graf')).toBe(false);
+      expect(await visible(p, '#ritmo-graf')).toBe(false);
+      expect(await texto(p, '#grandes-titulo')).toBe('Ingresos más grandes');
+      expect(await texto(p, '#grandes-graf')).toContain('450.000');
+
+      await p.click('#vistas-graf [data-vista="ambos"]');
+      expect(await texto(p, '#etiqueta-graf')).toBe('Ingresos y gastos');
+      expect(await visible(p, '#total-graf')).toBe(false);
+      const leyenda = await texto(p, '#leyenda-graf');
+      expect(leyenda).toContain('Ingresos');
+      expect(leyenda).toContain('Gastos');
+      expect(await p.$$eval('#grafico-tiempo .barra.ingreso', (b) => b.length)).toBeGreaterThan(0);
+      expect(await p.$$eval('#grafico-tiempo .barra:not(.ingreso)', (b) => b.length)).toBeGreaterThan(0);
+      await p.$eval('#grafico-tiempo path.barra.ingreso', (b) => {
+        const grupo = b.nextElementSibling as SVGElement;
+        grupo.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(await texto(p, '#detalle-barra')).toMatch(/Ingresos .*Gastos/);
+
+      await p.click('#periodos [data-periodo="anio"]');
+      expect(await texto(p, '#ritmo-proyeccion')).toContain('cerrás el año');
+      expect(await p.$$eval('#grafico-neto rect.positiva, #grafico-neto rect.negativa', (r) => r.length)).toBeGreaterThan(0);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('gráficos: tocar una categoría filtra las barras, el ritmo y las listas, y se quita con la ficha', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      const totalAntes = numero(await texto(p, '#total-graf'));
+      expect(await visible(p, '#filtro-cat')).toBe(false);
+
+      const nombre = await p.$eval('#categorias-graf .fila-cat-boton span', (e) => e.textContent ?? '');
+      await p.click('#categorias-graf .fila-cat-boton');
+      expect(await visible(p, '#filtro-cat')).toBe(true);
+      expect(await texto(p, '#filtro-cat')).toBe(`Solo ${nombre} ✕`);
+      const filtrado = numero(await texto(p, '#total-graf'));
+      expect(filtrado).toBeGreaterThan(0);
+      expect(filtrado).toBeLessThanOrEqual(totalAntes);
+      expect(await p.$eval('#categorias-graf .fila-cat-boton', (b) => b.getAttribute('aria-pressed'))).toBe('true');
+      expect(await p.$$eval('#categorias-graf .fila-cat-boton', (b) => b.length)).toBeGreaterThan(0);
+      const diarioFiltrado = numero(await texto(p, '#ritmo-promedio'));
+      expect(diarioFiltrado).toBeGreaterThan(0);
+      expect(await texto(p, '#neto-nota')).toContain('450.000');
+
+      await p.click('#vistas-graf [data-vista="ingresos"]');
+      expect(await visible(p, '#filtro-cat')).toBe(false);
+      await p.click('#vistas-graf [data-vista="gastos"]');
+      expect(numero(await texto(p, '#total-graf'))).toBe(totalAntes);
+
+      await p.click('#categorias-graf .fila-cat-boton');
+      expect(await visible(p, '#filtro-cat')).toBe(true);
+      await p.click('#filtro-cat');
+      expect(await visible(p, '#filtro-cat')).toBe(false);
+      expect(numero(await texto(p, '#total-graf'))).toBe(totalAntes);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   const crearAhorro = async (p: Page, nombre: string, monto: string, frecuencia: string) => {
     await p.click('#nuevo-ahorro');
     await p.type('#hoja-ahorro input[type="text"]', nombre);

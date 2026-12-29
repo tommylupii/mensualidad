@@ -1283,6 +1283,57 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('los campos de monto ponen los puntos de miles solos: anotar, tope, deuda y pago de deuda', async () => {
+    const { p, problemas, cerrar } = await abrir([CENA]);
+    const valor = (sel: string) => p.$eval(sel, (i) => (i as HTMLInputElement).value);
+    try {
+      await conectar(p);
+      await ir(p, 'movs');
+      await p.click('#nuevo-movimiento');
+      await p.waitForSelector('#hoja-manual[open]');
+      await p.type('#hoja-manual input[inputmode="decimal"]', '1234567');
+      expect(await valor('#hoja-manual input[inputmode="decimal"]')).toBe('1.234.567');
+      await p.type('#hoja-manual input[inputmode="decimal"]', ',5');
+      expect(await valor('#hoja-manual input[inputmode="decimal"]')).toBe('1.234.567,5');
+      await p.$eval('#hoja-manual', (d) => (d as HTMLDialogElement).close());
+
+      await ir(p, 'ajustes');
+      await tocar(p, '#cats', 'Ocio');
+      await p.type('#hoja-categoria input[inputmode="decimal"]', '25000');
+      expect(await valor('#hoja-categoria input[inputmode="decimal"]')).toBe('25.000');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-categoria');
+      await tocar(p, '#cats', 'Ocio');
+      expect(await valor('#hoja-categoria input[inputmode="decimal"]')).toBe('25.000');
+      await p.$eval('#hoja-categoria', (d) => (d as HTMLDialogElement).close());
+
+      await ir(p, 'movs');
+      await abrirMovimiento(p, 'Cena amigos');
+      await editar(p);
+      await tocar(p, '#hoja', 'Marcar como deuda');
+      const monto = '#hoja-deuda input[inputmode="decimal"]';
+      expect(await valor(monto)).toBe('1.000');
+      await p.$eval(monto, (i) => { (i as HTMLInputElement).select(); });
+      await p.keyboard.type('4500');
+      expect(await valor(monto)).toBe('4.500');
+      await p.$eval(monto, (i) => { (i as HTMLInputElement).select(); });
+      await p.keyboard.type('600');
+      await p.type('#hoja-deuda input[type="text"]', 'Ana');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-deuda');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+
+      await ir(p, 'resumen');
+      await p.click('#resumen-deudas-ver');
+      await tocar(p, '#hoja-deudas', 'Ana');
+      await tocar(p, '#hoja-deudas', 'Devuelta parcial');
+      await p.type('#hoja-deudas form input', '1500');
+      expect(await valor('#hoja-deudas form input')).toBe('1.500');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('metas: solo se edita tocando el nombre o Editar, no en cualquier parte de la tarjeta', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {

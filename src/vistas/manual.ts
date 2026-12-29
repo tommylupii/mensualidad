@@ -1,3 +1,4 @@
+import { conectarMonto, formatearMonto } from '../monto';
 import { app, estado, persistir } from '../contexto';
 import * as bd from '../db';
 import { $, crear } from '../dom';
@@ -49,9 +50,10 @@ export function abrirManual(existente: Movimiento | null) {
   const monto = document.createElement('input');
   monto.type = 'text';
   monto.inputMode = 'decimal';
+  conectarMonto(monto);
   monto.placeholder = '0';
   monto.setAttribute('aria-label', 'Monto en pesos');
-  if (existente) monto.value = String(existente.monto).replace('.', ',');
+  if (existente) monto.value = formatearMonto(String(existente.monto).replace('.', ','), 0).texto;
   const descripcion = document.createElement('input');
   descripcion.type = 'text';
   descripcion.maxLength = 80;

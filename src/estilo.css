@@ -353,3 +353,5 @@ dialog.hoja-formulario .fila-papelera > span:first-child, .fila-papelera > span:
 .fila-papelera small { display: block; font-size: 12px; }
 .fila-papelera .mov-monto { flex: none; }
 .fila-papelera .enlace { flex: none; margin: 0; padding: 0; }
+.papelera-antiguos { margin: 4px 16px 16px; }
+.papelera-antiguos .nota-reglas { margin: 8px 0 0; }

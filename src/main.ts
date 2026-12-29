@@ -18,11 +18,13 @@ import { dibujarMetas, iniciarMetas } from './vistas/metas';
 import { iniciarRevision } from './vistas/revision';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 import { iniciarManual } from './vistas/manual';
+import { actualizarPeriodos } from './dbperiodos';
 import { iniciarHojas } from './hojas';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
 
 function dibujarTodo() {
   const y = window.scrollY;
+  if (actualizarPeriodos(app.db, new Date())) void persistir();
   dibujarResumen();
   dibujarDeudas();
   dibujarMovimientos();

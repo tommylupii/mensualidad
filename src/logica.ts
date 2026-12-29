@@ -161,6 +161,26 @@ export function desdeActual(conteo: string, reinicio: string, ahora: Date): { de
   return mensual ? { desde: inicioPeriodo('mes', ahora), tipo: 'mes' } : { desde: null, tipo: 'todo' };
 }
 
+export interface TramoPeriodo { desde: Date | null; hasta: Date }
+export interface EstadoPeriodo { desde: Date | null; mensual: boolean }
+
+const mesSiguiente = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 1);
+
+export function cortarPeriodos(previo: EstadoPeriodo, actual: EstadoPeriodo): TramoPeriodo[] {
+  if (!actual.desde) return [];
+  if (previo.desde && previo.desde.getTime() >= actual.desde.getTime()) return [];
+  const tramos: TramoPeriodo[] = [];
+  let inicio = previo.desde;
+  if (previo.mensual && inicio) {
+    for (let corte = mesSiguiente(inicio); corte < actual.desde; corte = mesSiguiente(corte)) {
+      tramos.push({ desde: inicio, hasta: corte });
+      inicio = corte;
+    }
+  }
+  tramos.push({ desde: inicio, hasta: actual.desde });
+  return tramos;
+}
+
 export function barrasDiarias(gastos: Gasto[], desde: Date, hasta: Date): Barra[] {
   const tramos: Barra[] = [];
   for (let d = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate()); d < hasta; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {

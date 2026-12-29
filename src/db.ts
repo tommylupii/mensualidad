@@ -1,4 +1,5 @@
 import type { Database } from 'sql.js';
+import { listarAhorros, listarMarcas, restaurarAhorros } from './dbahorros';
 import { listarAportes, listarDescartes, listarMetas, restaurarMetas } from './dbmetas';
 import { listarPeriodosCrudos, restaurarPeriodos } from './dbperiodos';
 import { listarDeudas, listarDescartesDeuda, listarPagos, restaurarDeudas } from './dbdeudas';
@@ -8,7 +9,7 @@ import { claveDescripcion, cuenta, esGastoPendiente, normalizarTipo, tipoDe, typ
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 10;
+const VERSION = 11;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -45,7 +46,12 @@ export function preparar(db: Database): boolean {
     CREATE UNIQUE INDEX IF NOT EXISTS pago_movimiento ON pagos_deuda(movimiento) WHERE movimiento IS NOT NULL;
     CREATE TABLE IF NOT EXISTS eliminados (id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS descartes_deuda (deuda TEXT NOT NULL, movimiento TEXT NOT NULL, PRIMARY KEY (deuda, movimiento));
-    CREATE TABLE IF NOT EXISTS periodos (desde TEXT NOT NULL, hasta TEXT NOT NULL, PRIMARY KEY (desde, hasta));`);
+    CREATE TABLE IF NOT EXISTS periodos (desde TEXT NOT NULL, hasta TEXT NOT NULL, PRIMARY KEY (desde, hasta));
+    CREATE TABLE IF NOT EXISTS ahorros (
+    id TEXT PRIMARY KEY, nombre TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0),
+    frecuencia TEXT NOT NULL, inicio TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS ahorro_marcas (
+    id TEXT PRIMARY KEY, ahorro TEXT NOT NULL, fecha TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0));`);
   const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
   if (version >= VERSION) return false;
   const columnas = db.exec('PRAGMA table_info(movimientos)')[0].values.map((f) => f[1]);
@@ -308,9 +314,10 @@ export function escribir(db: Database, clave: string, valor: string) {
 export function exportar(db: Database): string {
   const topes = [...listarTopes(db)].map(([categoria, centavos]) => ({ categoria, centavos }));
   return JSON.stringify({
-    app: 'mensualidad', version: 9, categorias: listarCategorias(db), topes, metas: listarMetas(db),
+    app: 'mensualidad', version: 10, categorias: listarCategorias(db), topes, metas: listarMetas(db),
     aportes: listarAportes(db), descartes: [...listarDescartes(db)], reglas: listarReglas(db),
-    deudas: listarDeudas(db), pagosDeuda: listarPagos(db), descartesDeuda: [...listarDescartesDeuda(db)], eliminados: [...listarEliminados(db)], periodos: listarPeriodosCrudos(db), movimientos: listarCrudos(db),
+    deudas: listarDeudas(db), pagosDeuda: listarPagos(db), descartesDeuda: [...listarDescartesDeuda(db)], eliminados: [...listarEliminados(db)], periodos: listarPeriodosCrudos(db),
+    ahorros: listarAhorros(db), ahorroMarcas: listarMarcas(db), movimientos: listarCrudos(db),
   });
 }
 
@@ -364,6 +371,7 @@ export function importar(db: Database, texto: string): number {
   restaurarReglas(db, copia.reglas);
   restaurarDeudas(db, copia.deudas, copia.pagosDeuda, copia.descartesDeuda);
   restaurarPeriodos(db, copia.periodos);
+  restaurarAhorros(db, copia.ahorros, copia.ahorroMarcas);
   aprenderReglas(db, leer(db, 'usuario'));
   return movs.length;
 }

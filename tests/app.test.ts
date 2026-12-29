@@ -375,7 +375,7 @@ describe('topes del presupuesto en la base', () => {
     bd.fijarTope(origen, c.id, 5000);
     bd.fijarTope(origen, 'ocio', 7000);
     const copia = bd.exportar(origen);
-    expect(JSON.parse(copia).version).toBe(8);
+    expect(JSON.parse(copia).version).toBe(9);
     expect(copia).not.toMatch(/token/i);
 
     const destino = await nueva();

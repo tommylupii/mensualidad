@@ -748,6 +748,109 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  const crearAhorro = async (p: Page, nombre: string, monto: string, frecuencia: string) => {
+    await p.click('#nuevo-ahorro');
+    await p.type('#hoja-ahorro input[type="text"]', nombre);
+    await p.$eval('#hoja-ahorro label:nth-of-type(2) input', (i, t) => { (i as HTMLInputElement).value = t; }, monto);
+    await tocar(p, '#hoja-ahorro', frecuencia);
+    await p.keyboard.press('Enter');
+    await cerrada(p, 'hoja-ahorro');
+  };
+
+  it('ahorro periódico: se crea, se marca «Ya ahorré», se deshace, se edita y se borra con doble toque', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      expect(await visible(p, '#ahorros-vacio')).toBe(true);
+
+      await p.click('#nuevo-ahorro');
+      await p.$eval('#hoja-ahorro form', (f) => (f as HTMLFormElement).requestSubmit());
+      expect(await texto(p, '#hoja-ahorro .error')).toContain('monto');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja-ahorro');
+
+      await crearAhorro(p, 'Fondo', '5000', 'Día');
+      expect(await visible(p, '#ahorros-vacio')).toBe(false);
+      let tarjeta = await texto(p, '#ahorros');
+      expect(tarjeta).toContain('Fondo');
+      expect(tarjeta).toContain('Falta este período');
+      expect(tarjeta).toContain('por día');
+      expect(tarjeta).toContain('Te faltan');
+      expect(tarjeta).not.toContain('Deshacer');
+
+      await tocar(p, '#ahorros', 'Ya ahorré');
+      await p.waitForFunction(() => document.getElementById('ahorros')!.textContent!.includes('Al día'));
+      tarjeta = await texto(p, '#ahorros');
+      expect(tarjeta).toContain('5.000 ahorrados de');
+      expect(tarjeta).toContain('Deshacer el último');
+
+      await tocar(p, '#ahorros', 'Ya ahorré');
+      await p.waitForFunction(() => document.getElementById('ahorros')!.textContent!.includes('adelantado'));
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'metas');
+      expect(await visible(p, '#ahorros')).toBe(true);
+      expect(await texto(p, '#ahorros')).toContain('adelantado');
+
+      await tocar(p, '#ahorros', 'Deshacer el último');
+      await tocar(p, '#ahorros', 'Deshacer el último');
+      await p.waitForFunction(() => document.getElementById('ahorros')!.textContent!.includes('Falta este período'));
+      expect(await texto(p, '#ahorros')).not.toContain('Deshacer');
+
+      await tocar(p, '#ahorros', 'Editar');
+      await p.$eval('#hoja-ahorro input[type="text"]', (i) => { (i as HTMLInputElement).value = 'Viaje'; });
+      await tocar(p, '#hoja-ahorro', 'Semana');
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-ahorro');
+      tarjeta = await texto(p, '#ahorros');
+      expect(tarjeta).toContain('Viaje');
+      expect(tarjeta).toContain('por semana');
+
+      await tocar(p, '#ahorros', 'Borrar');
+      expect(await texto(p, '#ahorros')).toContain('Tocá de nuevo');
+      await tocar(p, '#ahorros', 'Tocá de nuevo');
+      await p.waitForFunction(() => !document.getElementById('ahorros-vacio')!.hidden);
+      expect(await texto(p, '#ahorros')).toBe('');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('ahorro periódico: lo que no se ahorró se arrastra a los días siguientes', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'metas');
+      await crearAhorro(p, 'Fondo', '1000', 'Día');
+      await tocar(p, '#ahorros', 'Ya ahorré');
+      await p.waitForFunction(() => document.getElementById('ahorros')!.textContent!.includes('Al día'));
+
+      await p.evaluateOnNewDocument(() => {
+        const Original = Date;
+        const salto = 2 * 86_400_000;
+        class Adelantada extends Original {
+          constructor(...a: unknown[]) {
+            if (a.length === 0) super(Original.now() + salto);
+            else super(...(a as [number]));
+          }
+          static now() { return Original.now() + salto; }
+        }
+        (window as unknown as { Date: unknown }).Date = Adelantada;
+      });
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'metas');
+      await p.waitForFunction(() => document.getElementById('ahorros')!.textContent!.includes('Atrasado'));
+      expect(await visible(p, '#ahorros')).toBe(true);
+      const tarjeta = await texto(p, '#ahorros');
+      expect(tarjeta).toContain('Te faltan');
+      expect(tarjeta).toContain('2 veces');
+      expect(tarjeta).toContain('1.000 ahorrados de');
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('metas: cada toque en Aporté suma exactamente lo que correspondía ahorrar por período', async () => {
     const { p, cerrar } = await abrir();
     try {

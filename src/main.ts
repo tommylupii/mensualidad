@@ -5,7 +5,7 @@ import { cargarArchivo } from './almacen';
 import { app, error, estado, limpiarEstado, persistir } from './contexto';
 import * as bd from './db';
 import { $ } from './dom';
-import { usuarioDesdeToken } from './logica';
+import { preferencias, usuarioDesdeToken } from './logica';
 import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
 import { dibujarPapelera, iniciarPapelera } from './vistas/papelera';
@@ -28,6 +28,7 @@ import { iniciarTopes, revisarMesNuevo } from './vistas/topes';
 
 function dibujarTodo() {
   const y = window.scrollY;
+  preferencias.cargasBancariasIngreso = app.db ? bd.leer(app.db, 'cargas_ingreso') !== '0' : true;
   if (actualizarPeriodos(app.db, new Date()) || vaciarPapeleraVieja(app.db, new Date())) void persistir();
   dibujarResumen();
   dibujarDeudas();

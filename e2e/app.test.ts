@@ -1610,7 +1610,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'ajustes');
       const titulos = await p.$$eval('#vista-ajustes h2', (hs) => hs.map((h) => h.textContent!.replace('+', '').trim()));
-      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Resumen', 'Categorías', 'Reglas']);
+      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Resumen', 'Categorías', 'Eliminados recientemente', 'Reglas']);
       expect(await p.$eval('#importar', (i) => (i as HTMLInputElement).hidden)).toBe(true);
       const [selector] = await Promise.all([p.waitForFileChooser(), p.click('#restaurar')]);
       await selector.cancel();

@@ -360,32 +360,95 @@ suite('app en el navegador', () => {
       await ir(p, 'graf');
       const botones = await p.$$eval('#periodos button', (bs) => bs.map((b) => [b.textContent, b.getAttribute('aria-pressed')]));
       expect(botones).toEqual([['Actual', 'true'], ['Semana', 'false'], ['Mes', 'false'], ['Año', 'false']]);
-      expect(await visible(p, '#anterior')).toBe(false);
-      expect(await visible(p, '#siguiente')).toBe(false);
+      expect(await p.$eval('#anterior', (b) => (b as HTMLButtonElement).disabled)).toBe(false);
+      expect(await p.$eval('#siguiente', (b) => (b as HTMLButtonElement).disabled)).toBe(true);
       expect(await texto(p, '#rotulo')).toMatch(/^\S+ de \d{4}$/);
       const hoy = new Date().getDate();
       expect(await p.$$eval('#grafico-tiempo .barra, #grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBeGreaterThanOrEqual(hoy);
       expect(await p.$$eval('#grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBe(hoy);
       const totalActual = await texto(p, '#total-graf');
+      const actualRotulo = await texto(p, '#rotulo');
 
       await p.click('#periodos [data-periodo="mes"]');
       expect(await visible(p, '#anterior')).toBe(true);
       expect(await texto(p, '#total-graf')).toBe(totalActual);
       await p.click('#periodos [data-periodo="actual"]');
-      expect(await visible(p, '#anterior')).toBe(false);
-
-      const caja = (await (await p.$('#grafico-tiempo'))!.boundingBox())!;
-      const toque = await p.touchscreen.touchStart(caja.x + 100, caja.y + caja.height / 2);
-      for (let i = 1; i <= 5; i++) await toque.move(caja.x + 100 + i * 40, caja.y + caja.height / 2);
-      await toque.end();
-      await new Promise((ok) => setTimeout(ok, 300));
-      expect(await texto(p, '#rotulo')).toMatch(/^\S+ de \d{4}$/);
+      expect(await texto(p, '#rotulo')).toBe(actualRotulo);
 
       await ir(p, 'ajustes');
       await p.click('#reinicio-mensual');
       await ir(p, 'graf');
       expect(await texto(p, '#rotulo')).toBe('Todo el historial');
+      expect(await p.$eval('#anterior', (b) => (b as HTMLButtonElement).disabled)).toBe(true);
       expect(await p.$$eval('#grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBeGreaterThan(hoy);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('gráficos: en el período actual se puede ir a los anteriores, con botones y deslizando', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'graf');
+      const rotulo = () => texto(p, '#rotulo');
+      const actual = await rotulo();
+      const deslizar = async (desde: number, hasta: number) => {
+        const caja = (await (await p.$('#grafico-tiempo'))!.boundingBox())!;
+        const y = caja.y + caja.height / 2;
+        const toque = await p.touchscreen.touchStart(caja.x + desde, y);
+        for (let i = 1; i <= 5; i++) await toque.move(caja.x + desde + ((hasta - desde) * i) / 5, y);
+        await toque.end();
+      };
+      const cambio = (previo: string) => p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, previo);
+
+      await deslizar(100, 300);
+      await cambio(actual);
+      const anterior = await rotulo();
+      expect(anterior).toMatch(/^\S+ de \d{4}$/);
+      expect(await p.$eval('#siguiente', (b) => (b as HTMLButtonElement).disabled)).toBe(false);
+      const dias = await p.$$eval('#grafico-tiempo rect[fill="transparent"]', (e) => e.length);
+      expect(dias).toBeGreaterThanOrEqual(28);
+      expect(await visible(p, '#presupuesto-graf-pista')).toBe(false);
+      expect(await texto(p, '#total-graf')).toMatch(/^\$/);
+
+      await deslizar(300, 100);
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, actual);
+      await p.click('#anterior');
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, anterior);
+      await p.click('#siguiente');
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, actual);
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'graf');
+      await p.click('#anterior');
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, anterior);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('empezar de cero guarda el período que termina y se puede ver en Gráficos', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'resumen');
+      await p.click('#resumen-reiniciar');
+      await tocar(p, '#hoja-conteo', 'Desde ahora');
+      await cerrada(p, 'hoja-conteo');
+      await ir(p, 'graf');
+      expect(await texto(p, '#rotulo')).toMatch(/^Desde el /);
+      await p.waitForFunction(() => !(document.getElementById('anterior') as HTMLButtonElement).disabled, { timeout: 4000 });
+      await p.click('#anterior');
+      await p.waitForFunction(() => /^\S+ de \d{4}$|–/.test(document.getElementById('rotulo')!.textContent!), { timeout: 4000 });
+      const cortado = await texto(p, '#rotulo');
+      expect(cortado).toMatch(/ – /);
+      expect(await texto(p, '#total-graf')).not.toBe('');
+
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'graf');
+      await p.click('#anterior');
+      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, cortado);
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });

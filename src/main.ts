@@ -8,6 +8,7 @@ import { $ } from './dom';
 import { usuarioDesdeToken } from './logica';
 import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
+import { dibujarPapelera } from './vistas/papelera';
 import { dibujarReglas, iniciarReglas } from './vistas/reglas';
 import { dibujarDeudas, iniciarDeudas } from './vistas/deudas';
 import { iniciarConteo } from './vistas/conteo';
@@ -19,6 +20,7 @@ import { dibujarMetas, iniciarMetas } from './vistas/metas';
 import { iniciarRevision } from './vistas/revision';
 import { dibujarMovimientos, iniciarMovimientos } from './vistas/movimientos';
 import { iniciarManual } from './vistas/manual';
+import { vaciarPapeleraVieja } from './dbpapelera';
 import { actualizarPeriodos } from './dbperiodos';
 import { iniciarHojas } from './hojas';
 import { dibujarResumen, iniciarResumen } from './vistas/resumen';
@@ -26,7 +28,7 @@ import { iniciarTopes, revisarMesNuevo } from './vistas/topes';
 
 function dibujarTodo() {
   const y = window.scrollY;
-  if (actualizarPeriodos(app.db, new Date())) void persistir();
+  if (actualizarPeriodos(app.db, new Date()) || vaciarPapeleraVieja(app.db, new Date())) void persistir();
   dibujarResumen();
   dibujarDeudas();
   dibujarMovimientos();
@@ -34,6 +36,7 @@ function dibujarTodo() {
   dibujarMetas();
   dibujarAhorros();
   dibujarCategorias();
+  dibujarPapelera();
   dibujarReglas();
   repintarDetalle();
   window.scrollTo(0, y);

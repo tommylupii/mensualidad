@@ -1207,6 +1207,70 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  const eliminarGimnasio = async (p: Page) => {
+    await ir(p, 'movs');
+    await abrirMovimiento(p, 'Gimnasio');
+    await editar(p);
+    await tocar(p, '#hoja', 'Eliminar movimiento');
+    await tocar(p, '#hoja', 'Tocá de nuevo');
+    await cerrada(p, 'hoja');
+  };
+  const hayGimnasio = (p: Page) => p.$$eval('#lista .mov', (bs) => bs.some((b) => b.textContent!.includes('Gimnasio')));
+
+  it('eliminar: el aviso ofrece Deshacer y el movimiento vuelve con todo', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      expect(await visible(p, '#estado-accion')).toBe(false);
+      await eliminarGimnasio(p);
+      expect(await hayGimnasio(p)).toBe(false);
+      expect(await visible(p, '#estado-accion')).toBe(true);
+      expect(await texto(p, '#estado-accion')).toBe('Deshacer');
+      await p.click('#estado-accion');
+      await p.waitForFunction(() => document.getElementById('estado')!.textContent!.includes('restaurado'));
+      expect(await visible(p, '#estado-accion')).toBe(false);
+      expect(await hayGimnasio(p)).toBe(true);
+
+      await p.click('#sincronizar');
+      await estado(p, 'Sincronizado');
+      expect(await hayGimnasio(p)).toBe(true);
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#papelera-vacio')).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('eliminar: queda en «Eliminados recientemente» de Ajustes y se restaura desde ahí, también después de recargar', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await conectar(p);
+      await ir(p, 'ajustes');
+      expect(await visible(p, '#papelera-vacio')).toBe(true);
+      expect(await texto(p, '#papelera-vacio')).toContain('30 días');
+
+      await eliminarGimnasio(p);
+      await recargar(p);
+      await estado(p, 'Sincronizado');
+      await ir(p, 'movs');
+      expect(await hayGimnasio(p)).toBe(false);
+
+      await ir(p, 'ajustes');
+      await p.$eval('#seccion-papelera', (d) => { (d as HTMLDetailsElement).open = true; });
+      expect(await visible(p, '#papelera-vacio')).toBe(false);
+      const fila = await texto(p, '#papelera');
+      expect(fila).toContain('Gimnasio');
+      expect(fila).toContain('2.918');
+      expect(fila).toContain('se borra en 30 días');
+
+      await tocar(p, '#papelera', 'Restaurar');
+      await p.waitForFunction(() => !document.getElementById('papelera-vacio')!.hidden);
+      expect(await texto(p, '#estado')).toContain('restaurado');
+      await ir(p, 'movs');
+      expect(await hayGimnasio(p)).toBe(true);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
   it('conteo: Empezar de cero pone el Resumen en cero desde ahora, o desde un movimiento, y se puede volver', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {
@@ -1546,7 +1610,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'ajustes');
       const titulos = await p.$$eval('#vista-ajustes h2', (hs) => hs.map((h) => h.textContent!.replace('+', '').trim()));
-      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Resumen', 'Categorías', 'Reglas']);
+      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Resumen', 'Categorías', 'Eliminados recientemente', 'Reglas']);
       expect(await p.$eval('#importar', (i) => (i as HTMLInputElement).hidden)).toBe(true);
       const [selector] = await Promise.all([p.waitForFileChooser(), p.click('#restaurar')]);
       await selector.cancel();

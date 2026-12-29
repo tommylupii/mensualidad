@@ -1,5 +1,6 @@
 import { alEmpezarDeCero } from './topes';
-import { app, estado, guardando, persistir } from '../contexto';
+import { app, error, estado, guardando, persistir } from '../contexto';
+import { restaurarDePapelera } from '../dbpapelera';
 import * as bd from '../db';
 import { $, crear, fechaYHora, plata } from '../dom';
 import { claveDescripcion, cuenta, desdeConteo, esManual, etiquetaOperacion, reinicioMensual, tipoDe, tituloDe, TIPOS, type Tipo } from '../logica';
@@ -158,7 +159,15 @@ function pintar() {
     guardando(() => bd.eliminarMovimiento(app.db, m.id));
     hoja.close();
     app.refrescar();
-    estado('Movimiento eliminado.');
+    estado('Movimiento eliminado.', {
+      rotulo: 'Deshacer',
+      alTocar: () => {
+        if (!restaurarDePapelera(app.db, m.id)) return;
+        void persistir().catch(error);
+        app.refrescar();
+        estado('Movimiento restaurado.');
+      },
+    });
   };
   partes.push(eliminar);
 

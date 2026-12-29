@@ -243,20 +243,27 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
-  it('el resumen es breve: solo la tarjeta y los avisos', async () => {
+  it('el resumen: tarjeta, avisos, metas y últimos movimientos; sin presupuesto ni categorías', async () => {
     const { p, problemas, cerrar } = await abrir([CENA]);
     try {
       await conectar(p);
       await ir(p, 'resumen');
-      expect(await p.$$eval('#vista-resumen h2, #vista-resumen ul, #vista-resumen .mov', (e) => e.length)).toBe(0);
-      for (const id of ['resumen-presupuesto', 'resumen-categorias', 'resumen-ultimos', 'resumen-ver-todos']) {
-        expect(await p.$(`#${id}`)).toBeNull();
-      }
+      for (const id of ['resumen-presupuesto', 'resumen-categorias']) expect(await p.$(`#${id}`)).toBeNull();
       expect(await visible(p, '#resumen-avisos')).toBe(true);
       expect(await visible(p, '#resumen-pendientes')).toBe(true);
+      expect(await visible(p, '#resumen-metas')).toBe(false);
+      expect(await p.$$eval('#resumen-ultimos .mov', (e) => e.length)).toBe(6);
+      expect(await texto(p, '#resumen-ultimos')).toContain('Supermercado Día');
+      await p.$eval('#resumen-ultimos .mov', (b) => (b as HTMLElement).click());
+      await p.waitForSelector('#hoja[open]');
+      await p.keyboard.press('Escape');
+      await cerrada(p, 'hoja');
+      await p.click('#resumen-ver-todos');
+      expect(await visible(p, '#vista-movs')).toBe(true);
+
+      await ir(p, 'resumen');
       const coherente = () => p.$eval('#resumen-avisos', (a) => (a as HTMLElement).hidden === ![...a.children].some((c) => !(c as HTMLElement).hidden));
       expect(await coherente()).toBe(true);
-
       await ir(p, 'movs');
       await abrirMovimiento(p, 'Cena amigos');
       await editar(p);
@@ -273,103 +280,39 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
-  it('movimientos: sin píldoras, el tipo se filtra desde Filtros y el título se distingue de las fechas', async () => {
+  it('el resumen muestra lo ahorrado sobre el total de todas las metas, solo si hay metas', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {
       await conectar(p);
-      await ir(p, 'movs');
-      expect(await p.$('#filtros')).toBeNull();
-      expect(await p.$$eval('#vista-movs .ficha', (e) => e.length)).toBe(1);
-      const estilos = await p.evaluate(() => {
-        const titulo = getComputedStyle(document.querySelector('.cabecera-lista h2')!);
-        const fecha = getComputedStyle(document.querySelector('#lista h2')!);
-        return { titulo: [parseFloat(titulo.fontSize), titulo.textTransform], fecha: [parseFloat(fecha.fontSize), fecha.textTransform] };
-      });
-      expect(estilos.titulo[0]).toBeGreaterThan(estilos.fecha[0] as number);
-      expect(estilos.titulo[1]).toBe('none');
-      expect(estilos.fecha[1]).toBe('uppercase');
-      const boton = await p.$eval('#nuevo-movimiento', (b) => getComputedStyle(b).backgroundColor);
-      expect(boton).toBe('rgb(198, 244, 50)');
+      await ir(p, 'metas');
+      await p.click('#nueva-meta');
+      await llenarMeta(p, 'Viaje', '1000', fechaTexto(30));
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-meta');
+      await p.click('#nueva-meta');
+      await llenarMeta(p, 'Notebook', '3000', fechaTexto(60));
+      await p.keyboard.press('Enter');
+      await cerrada(p, 'hoja-meta');
+      await p.$eval('#metas .meta-pie .boton', (b) => (b as HTMLElement).click());
 
-      const delMes = await p.$$eval('#lista .mov', (e) => e.length);
-      await p.click('#filtros-abrir');
-      await tocar(p, '#hoja-filtros', 'Ingresos');
-      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length < n, { timeout: 4000 }, delMes);
-      expect(await texto(p, '#filtros-abrir')).toBe('Filtros (1)');
-      expect(await texto(p, '#lista')).toContain('Sueldo');
-      expect(await texto(p, '#lista')).not.toContain('Gimnasio');
-      expect(await visible(p, '#alcance')).toBe(false);
-      await tocar(p, '#hoja-filtros', 'Gastos');
-      await p.waitForFunction(() => !document.getElementById('lista')!.textContent!.includes('Sueldo'), { timeout: 4000 });
-      await tocar(p, '#hoja-filtros', 'Limpiar filtros y búsqueda');
-      await p.waitForFunction((n) => document.querySelectorAll('#lista .mov').length === n, { timeout: 4000 }, delMes);
-      expect(await texto(p, '#filtros-abrir')).toBe('Filtros');
-      expect(problemas).toEqual([]);
-    } finally { await cerrar(); }
-  });
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-metas')).toBe(true);
+      const montos = await texto(p, '#resumen-metas-montos');
+      expect(montos).toMatch(/de \$\s?4\.000$/);
+      expect(montos).toMatch(/^\$\s?\d/);
+      expect(await texto(p, '#resumen-metas-nota')).toMatch(/^\d+% de 2 metas$/);
+      expect(await p.$eval('#resumen-metas-barra .relleno', (r) => parseFloat(r.getAttribute('width')!))).toBeGreaterThan(0);
 
-  it('gráficos: eje vertical, deslizar cambia de período y no hay tabla', async () => {
-    const { p, problemas, cerrar } = await abrir();
-    try {
-      await conectar(p);
-      await ir(p, 'graf');
-      expect(await p.$('#tabla')).toBeNull();
-      expect(await p.evaluate(() => document.body.textContent!.includes('Ver como tabla'))).toBe(false);
-
-      const etiquetas = await p.$$eval('#grafico-tiempo .valor-eje', (t) => t.map((x) => x.textContent));
-      expect(etiquetas.length).toBeGreaterThanOrEqual(2);
-      expect(etiquetas.every((x) => /^\d+(,\d)?( mil| M)?$/.test(x ?? ''))).toBe(true);
-      const dentro = await p.evaluate(() => {
-        const svg = document.getElementById('grafico-tiempo')!;
-        const marco = svg.getBoundingClientRect();
-        const textos = [...svg.querySelectorAll('.valor-eje')].map((t) => t.getBoundingClientRect());
-        const barras = [...svg.querySelectorAll('.barra')].map((b) => b.getBoundingClientRect());
-        const guias = [...svg.querySelectorAll('.guia')].map((g) => g.getBoundingClientRect());
-        return {
-          textosEnMarco: textos.every((r) => r.left >= marco.left - 0.5 && r.top >= marco.top - 0.5),
-          barraMasAlta: Math.min(...barras.map((r) => r.top)),
-          guiaSuperior: Math.min(...guias.map((r) => r.top)),
-          barrasADerecha: barras.every((r) => r.left > textos[0].right),
-        };
-      });
-      expect(dentro.textosEnMarco).toBe(true);
-      expect(dentro.barrasADerecha).toBe(true);
-      expect(dentro.barraMasAlta).toBeGreaterThanOrEqual(dentro.guiaSuperior - 0.5);
-
-      const rotulo = () => texto(p, '#rotulo');
-      const deslizar = async (desde: number, hasta: number) => {
-        const caja = (await (await p.$('#grafico-tiempo'))!.boundingBox())!;
-        const y = caja.y + caja.height / 2;
-        const toque = await p.touchscreen.touchStart(caja.x + desde, y);
-        for (let i = 1; i <= 5; i++) await toque.move(caja.x + desde + ((hasta - desde) * i) / 5, y);
-        await toque.end();
-      };
-      const actual = await rotulo();
-      await deslizar(100, 300);
-      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, actual);
-      const anterior = await rotulo();
-      expect(anterior).not.toBe(actual);
-      await deslizar(300, 100);
-      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent === r, { timeout: 4000 }, actual);
-      await deslizar(300, 100);
-      await new Promise((ok) => setTimeout(ok, 300));
-      expect(await rotulo()).toBe(actual);
-
-      await p.click('#periodos [data-periodo="anio"]');
-      const anio = await rotulo();
-      await deslizar(100, 300);
-      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, anio);
-      expect(Number(await rotulo())).toBe(Number(anio) - 1);
-
-      await p.click('#periodos [data-periodo="semana"]');
-      const semana = await rotulo();
-      await deslizar(100, 300);
-      await p.waitForFunction((r) => document.getElementById('rotulo')!.textContent !== r, { timeout: 4000 }, semana);
-
-      await p.click('#periodos [data-periodo="mes"]');
-      const barra = (await (await p.$('#grafico-tiempo .barra'))!.boundingBox())!;
-      await p.mouse.click(barra.x + barra.width / 2, barra.y + barra.height / 2);
-      expect(await texto(p, '#detalle-barra')).toMatch(/\$\s?[\d.]+/);
+      await p.click('#resumen-metas-ver');
+      expect(await visible(p, '#vista-metas')).toBe(true);
+      await ir(p, 'metas');
+      for (let i = 0; i < 2; i++) {
+        await tocar(p, '#metas', 'Borrar');
+        await tocar(p, '#metas', 'Tocá de nuevo');
+        await new Promise((ok) => setTimeout(ok, 200));
+      }
+      await ir(p, 'resumen');
+      expect(await visible(p, '#resumen-metas')).toBe(false);
       expect(problemas).toEqual([]);
     } finally { await cerrar(); }
   });

@@ -1,4 +1,5 @@
 import type { Database } from 'sql.js';
+import { guardarEnPapelera, listarPapeleraCruda, restaurarPapelera } from './dbpapelera';
 import { listarAhorros, listarMarcas, restaurarAhorros } from './dbahorros';
 import { listarAportes, listarDescartes, listarMetas, restaurarMetas } from './dbmetas';
 import { listarPeriodosCrudos, restaurarPeriodos } from './dbperiodos';
@@ -9,7 +10,7 @@ import { claveDescripcion, cuenta, esGastoPendiente, normalizarTipo, tipoDe, typ
 const COLUMNAS = ['id', 'fuente', 'fecha', 'monto', 'devuelto', 'moneda', 'estado',
   'operacion', 'medio', 'pagador', 'cobrador', 'descripcion', 'categoria', 'tipoUsuario'] as const;
 
-const VERSION = 11;
+const VERSION = 12;
 
 export interface Categoria { id: string; nombre: string }
 
@@ -50,6 +51,7 @@ export function preparar(db: Database): boolean {
     CREATE TABLE IF NOT EXISTS ahorros (
     id TEXT PRIMARY KEY, nombre TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0),
     frecuencia TEXT NOT NULL, inicio TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS papelera (id TEXT PRIMARY KEY, borrado TEXT NOT NULL, datos TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS ahorro_marcas (
     id TEXT PRIMARY KEY, ahorro TEXT NOT NULL, fecha TEXT NOT NULL, centavos INTEGER NOT NULL CHECK (centavos > 0));`);
   const version = Number(db.exec('PRAGMA user_version')[0].values[0][0]);
@@ -77,9 +79,10 @@ export function listarEliminados(db: Database): Set<string> {
   return ids;
 }
 
-export function eliminarMovimiento(db: Database, id: string) {
+export function eliminarMovimiento(db: Database, id: string, ahora = new Date()) {
   db.run('BEGIN');
   try {
+    guardarEnPapelera(db, id, ahora);
     db.run('INSERT OR IGNORE INTO eliminados VALUES (?)', [id]);
     db.run('DELETE FROM movimientos WHERE id=?', [id]);
     db.run('UPDATE aportes SET movimiento=NULL WHERE movimiento=?', [id]);
@@ -314,10 +317,10 @@ export function escribir(db: Database, clave: string, valor: string) {
 export function exportar(db: Database): string {
   const topes = [...listarTopes(db)].map(([categoria, centavos]) => ({ categoria, centavos }));
   return JSON.stringify({
-    app: 'mensualidad', version: 10, categorias: listarCategorias(db), topes, metas: listarMetas(db),
+    app: 'mensualidad', version: 11, categorias: listarCategorias(db), topes, metas: listarMetas(db),
     aportes: listarAportes(db), descartes: [...listarDescartes(db)], reglas: listarReglas(db),
     deudas: listarDeudas(db), pagosDeuda: listarPagos(db), descartesDeuda: [...listarDescartesDeuda(db)], eliminados: [...listarEliminados(db)], periodos: listarPeriodosCrudos(db),
-    ahorros: listarAhorros(db), ahorroMarcas: listarMarcas(db), movimientos: listarCrudos(db),
+    ahorros: listarAhorros(db), ahorroMarcas: listarMarcas(db), papelera: listarPapeleraCruda(db), movimientos: listarCrudos(db),
   });
 }
 
@@ -372,6 +375,7 @@ export function importar(db: Database, texto: string): number {
   restaurarDeudas(db, copia.deudas, copia.pagosDeuda, copia.descartesDeuda);
   restaurarPeriodos(db, copia.periodos);
   restaurarAhorros(db, copia.ahorros, copia.ahorroMarcas);
+  restaurarPapelera(db, copia.papelera);
   aprenderReglas(db, leer(db, 'usuario'));
   return movs.length;
 }

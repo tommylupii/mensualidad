@@ -103,18 +103,42 @@
       <button id="siguiente" aria-label="Período siguiente">›</button>
     </div>
     <select id="moneda" aria-label="Moneda" hidden></select>
+    <div id="vistas-graf" class="segmentos" role="group" aria-label="Qué ver">
+      <button data-vista="gastos">Gastos</button>
+      <button data-vista="ingresos">Ingresos</button>
+      <button data-vista="ambos">Ambos</button>
+    </div>
+    <button id="filtro-cat" class="ficha" hidden></button>
     <section class="tarjeta tarjeta-grafico">
-      <small class="suave">Gastos</small>
+      <small id="etiqueta-graf" class="suave">Gastos</small>
       <p id="total-graf" class="total"></p>
+      <p id="leyenda-graf" class="leyenda" hidden></p>
       <p id="comparacion-graf" class="suave"></p>
       <svg id="grafico-tiempo" role="img" viewBox="0 0 320 150"></svg>
       <p id="detalle-barra" aria-live="polite"></p>
     </section>
+    <section id="ritmo-graf" class="tarjeta tarjeta-ritmo" hidden>
+      <p id="ritmo-promedio"></p>
+      <p id="ritmo-proyeccion" class="suave"></p>
+    </section>
+    <h2 class="titulo-grupo">Lo que te sobró</h2>
+    <section class="tarjeta tarjeta-grafico">
+      <small class="suave">En este período</small>
+      <p id="neto-total" class="total"></p>
+      <p id="neto-nota" class="suave"></p>
+      <small class="suave neto-sub">Mes a mes</small>
+      <svg id="grafico-neto" role="img" viewBox="0 0 320 140"></svg>
+      <p id="detalle-neto" aria-live="polite"></p>
+    </section>
     <h2 class="titulo-grupo" id="presupuesto-graf-titulo" hidden>Presupuesto del mes</h2>
     <ul id="presupuesto-graf" class="grupo" hidden></ul>
     <button id="presupuesto-graf-pista" class="pista-presupuesto" hidden>Fijá un tope por categoría para ver tu presupuesto</button>
-    <h2 class="titulo-grupo">Por categoría</h2>
+    <h2 class="titulo-grupo" id="categorias-titulo">Por categoría</h2>
     <ul id="categorias-graf" class="grupo"></ul>
+    <h2 class="titulo-grupo" id="grandes-titulo">Gastos más grandes</h2>
+    <ul id="grandes-graf" class="grupo"></ul>
+    <h2 class="titulo-grupo" id="comercios-titulo">Dónde más gastás</h2>
+    <ul id="comercios-graf" class="grupo"></ul>
   </main>
 
   <main id="vista-metas" hidden>

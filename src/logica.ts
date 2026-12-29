@@ -115,9 +115,9 @@ export function totales(movs: Movimiento[], yo: string): Map<string, Totales> {
 
 export interface Gasto { t: number; centavos: number; categoria: string | null }
 
-export function gastosDe(movs: Movimiento[], yo: string, moneda: string): Gasto[] {
+function entradasDe(movs: Movimiento[], yo: string, moneda: string, tipo: Tipo): Gasto[] {
   return movs
-    .filter((m) => cuenta(m) && m.moneda === moneda && tipoDe(m, yo) === 'gasto')
+    .filter((m) => cuenta(m) && m.moneda === moneda && tipoDe(m, yo) === tipo)
     .map((m) => ({
       t: Date.parse(m.fecha),
       centavos: Math.round((m.monto - m.devuelto) * 100),
@@ -125,6 +125,9 @@ export function gastosDe(movs: Movimiento[], yo: string, moneda: string): Gasto[
     }))
     .filter((g) => Number.isFinite(g.t));
 }
+
+export const gastosDe = (movs: Movimiento[], yo: string, moneda: string): Gasto[] => entradasDe(movs, yo, moneda, 'gasto');
+export const ingresosDe = (movs: Movimiento[], yo: string, moneda: string): Gasto[] => entradasDe(movs, yo, moneda, 'ingreso');
 
 export function monedasDeGastos(movs: Movimiento[], yo: string): string[] {
   const cantidad = new Map<string, number>();
@@ -419,4 +422,65 @@ export function desdeConteo(valor: string, ahora: Date, mensual = true): Date | 
   const pivote = new Date(t);
   if (pivote > ahora) return null;
   return !mensual || pivote >= inicioPeriodo('mes', ahora) ? pivote : null;
+}
+
+const diaDe = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const diasCalendario = (desde: Date, hasta: Date) => Math.round((diaDe(hasta) - diaDe(desde)) / 86_400_000);
+
+export interface Ritmo { dias: number; porDia: number; proyeccion: number | null }
+
+export function ritmo(total: number, inicio: Date, ahora: Date, fin: Date | null): Ritmo | null {
+  if (ahora.getTime() < inicio.getTime()) return null;
+  const enCurso = fin === null || ahora.getTime() < fin.getTime();
+  const hasta = enCurso ? ahora : new Date(fin!.getTime() - 1);
+  const dias = diasCalendario(inicio, hasta) + 1;
+  const porDia = total / dias;
+  const proyeccion = enCurso && fin !== null ? Math.round(porDia * diasCalendario(inicio, fin) * 100) / 100 : null;
+  return { dias, porDia, proyeccion };
+}
+
+export function mayoresMovimientos(
+  movs: Movimiento[], yo: string, tipo: 'gasto' | 'ingreso', moneda: string,
+  desde: Date, hasta: Date, categoria: string | null, n = 5,
+): Movimiento[] {
+  return movs
+    .filter((m) => cuenta(m) && m.moneda === moneda && tipoDe(m, yo) === tipo && coincideCategoria(m, categoria)
+      && Date.parse(m.fecha) >= desde.getTime() && Date.parse(m.fecha) < hasta.getTime())
+    .sort((a, b) => (b.monto - b.devuelto) - (a.monto - a.devuelto) || b.fecha.localeCompare(a.fecha))
+    .slice(0, n);
+}
+
+export interface Comercio { nombre: string; veces: number; total: number }
+
+export function comerciosFrecuentes(
+  movs: Movimiento[], yo: string, moneda: string, desde: Date, hasta: Date, categoria: string | null, n = 5,
+): Comercio[] {
+  const grupos = new Map<string, { nombre: string; veces: number; centavos: number }>();
+  for (const m of movs) {
+    const t = Date.parse(m.fecha);
+    if (!cuenta(m) || m.moneda !== moneda || tipoDe(m, yo) !== 'gasto' || !coincideCategoria(m, categoria)
+      || !(t >= desde.getTime() && t < hasta.getTime())) continue;
+    const nombre = tituloDe(m);
+    const clave = nombre.toLowerCase();
+    const g = grupos.get(clave) ?? { nombre, veces: 0, centavos: 0 };
+    g.veces += 1;
+    g.centavos += Math.round((m.monto - m.devuelto) * 100);
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()]
+    .map((g) => ({ nombre: g.nombre, veces: g.veces, total: g.centavos / 100 }))
+    .sort((a, b) => b.total - a.total || b.veces - a.veces || a.nombre.localeCompare(b.nombre, 'es'))
+    .slice(0, n);
+}
+
+export interface NetoMes { desde: Date; hasta: Date; total: number }
+
+export function netoPorMes(ingresos: Gasto[], gastos: Gasto[], ultimoMes: Date, cantidad = 6): NetoMes[] {
+  const suma = (lista: Gasto[], d: Date, h: Date) =>
+    lista.reduce((s, g) => (g.t >= d.getTime() && g.t < h.getTime() ? s + g.centavos : s), 0);
+  return Array.from({ length: cantidad }, (_, i) => {
+    const desde = new Date(ultimoMes.getFullYear(), ultimoMes.getMonth() - (cantidad - 1 - i), 1);
+    const hasta = new Date(desde.getFullYear(), desde.getMonth() + 1, 1);
+    return { desde, hasta, total: (suma(ingresos, desde, hasta) - suma(gastos, desde, hasta)) / 100 };
+  });
 }

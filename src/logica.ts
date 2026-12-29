@@ -59,7 +59,13 @@ export function sentido(m: Movimiento, yo: string): Sentido {
   return '?';
 }
 
+export const preferencias = { cargasBancariasIngreso: true };
+
+export const esCargaBancaria = (m: Movimiento) =>
+  m.operacion === 'account_fund' && /^bank[\s_-]?transfer$/i.test(m.descripcion.trim());
+
 export function tipoAutomatico(m: Movimiento, yo: string): Tipo {
+  if (preferencias.cargasBancariasIngreso && esCargaBancaria(m) && m.cobrador === yo) return 'ingreso';
   if (m.operacion === 'account_fund' || m.operacion === 'partition_transfer') return 'traspaso';
   const s = sentido(m, yo);
   return s === 'egreso' ? 'gasto' : s === 'ingreso' ? 'ingreso' : 'traspaso';

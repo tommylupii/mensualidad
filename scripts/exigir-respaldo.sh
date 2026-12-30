@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-carpeta="${RESPALDOS:-$HOME/mensualidad-respaldos}"
+carpeta="${RESPALDOS:-$HOME/projects/mensualidad/mensualidad-respaldos}"
 minutos="${RESPALDO_MAXIMO_MINUTOS:-30}"
 if [ -d "$carpeta" ] && [ -n "$(find "$carpeta" -maxdepth 1 -name 'respaldo-*.bundle' -mmin "-$minutos" -print -quit)" ]; then
   exit 0

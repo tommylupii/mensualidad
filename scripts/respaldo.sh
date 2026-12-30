@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-carpeta="${RESPALDOS:-$HOME/projects/mensualidad/mensualidad-respaldos}"
+if [ -z "${RESPALDOS:-}" ] && [ -f .env ]; then RESPALDOS="$(sed -n 's/^RESPALDOS=//p' .env | tail -n 1)"; fi
+carpeta="${RESPALDOS:-$(dirname "$PWD")/mensualidad-respaldos}"
 mkdir -p "$carpeta"
 archivo="$carpeta/respaldo-$(date +%Y%m%d-%H%M%S).bundle"
 git bundle create "$archivo" --all 2>/dev/null

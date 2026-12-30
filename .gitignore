@@ -2,5 +2,6 @@ node_modules/
 *.json.bak
 mensualidad-copia-*.json
 .env*
+!.env.example
 probar_mp.py
 probar_sync.mjs

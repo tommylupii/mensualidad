@@ -10,8 +10,11 @@ const CHROME = process.env.CHROME_PATH ??
 
 if (!CHROME && process.env.CI) throw new Error('No se encontró Chrome para las pruebas en el navegador.');
 
+const DESFASE = new Date(2026, 5, 17, 15).getTime() - Date.now();
+const ahora = () => new Date(Date.now() + DESFASE);
+
 const dia = (n: number) => {
-  const d = new Date(Date.now() - n * 86_400_000);
+  const d = new Date(ahora().getTime() - n * 86_400_000);
   d.setHours(12, 0, 0, 0);
   return d.toISOString();
 };
@@ -59,6 +62,17 @@ suite('app en el navegador', () => {
   async function abrir(extras: object[] = []) {
     const contexto = await navegador.createBrowserContext();
     const p = await contexto.newPage();
+    await p.evaluateOnNewDocument((desfase) => {
+      const Original = Date;
+      class Fijada extends Original {
+        constructor(...a: unknown[]) {
+          if (a.length === 0) super(Original.now() + desfase);
+          else super(...(a as [number]));
+        }
+        static now() { return Original.now() + desfase; }
+      }
+      (window as unknown as { Date: unknown }).Date = Fijada;
+    }, DESFASE);
     await p.setViewport({ width: 390, height: 844 });
     const problemas: string[] = [];
     p.on('pageerror', (e) => problemas.push(String(e)));
@@ -363,7 +377,7 @@ suite('app en el navegador', () => {
       expect(await p.$eval('#anterior', (b) => (b as HTMLButtonElement).disabled)).toBe(false);
       expect(await p.$eval('#siguiente', (b) => (b as HTMLButtonElement).disabled)).toBe(true);
       expect(await texto(p, '#rotulo')).toMatch(/^\S+ de \d{4}$/);
-      const hoy = new Date().getDate();
+      const hoy = ahora().getDate();
       expect(await p.$$eval('#grafico-tiempo .barra, #grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBeGreaterThanOrEqual(hoy);
       expect(await p.$$eval('#grafico-tiempo rect[fill="transparent"]', (e) => e.length)).toBe(hoy);
       const totalActual = await texto(p, '#total-graf');
@@ -682,7 +696,7 @@ suite('app en el navegador', () => {
   });
 
   const fechaTexto = (dias: number) => {
-    const d = new Date();
+    const d = ahora();
     d.setDate(d.getDate() + dias);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };

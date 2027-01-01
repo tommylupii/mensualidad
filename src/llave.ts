@@ -26,9 +26,10 @@ export async function crearLlave(sal: Bytes): Promise<Bytes> {
   return new Uint8Array(c.rawId);
 }
 
-export async function pedirSecreto(credencial: Bytes, sal: Bytes): Promise<Bytes> {
+export async function pedirSecreto(credencial: Bytes, sal: Bytes, signal?: AbortSignal): Promise<Bytes> {
   if (!hayLlaves()) throw new Error(SIN_SOPORTE);
   const c = await navigator.credentials.get({
+    signal,
     publicKey: {
       challenge: azar(32),
       rpId: location.hostname,

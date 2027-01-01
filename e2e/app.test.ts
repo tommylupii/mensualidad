@@ -2444,10 +2444,11 @@ suite('app en el navegador', () => {
   const autenticador = async (p: Page, hasPrf: boolean) => {
     const cdp = await p.createCDPSession();
     await cdp.send('WebAuthn.enable');
-    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
+    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
       protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true,
       hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf,
     } });
+    return (isUserVerified: boolean) => cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified });
   };
   const claves = (p: Page) => p.evaluate(() => new Promise<string[]>((listo) => {
     const r = indexedDB.open('mensualidad', 1);
@@ -2460,7 +2461,7 @@ suite('app en el navegador', () => {
   it('cifra con Face ID, pide desbloquear al volver y entra con la llave o el código', async () => {
     const { p, problemas, cerrar } = await abrir();
     try {
-      await autenticador(p, true);
+      const verificar = await autenticador(p, true);
       await conectar(p);
       await ir(p, 'ajustes');
       await p.click('#cifrado-activar');
@@ -2474,15 +2475,17 @@ suite('app en el navegador', () => {
       expect(await claves(p)).toEqual(['boveda']);
 
       await p.reload();
-      await p.waitForSelector('#bloqueo', { visible: true });
-      expect(await texto(p, '#resumen-ultimos')).toBe('');
-      await p.click('#bloqueo-llave');
       await estado(p, 'Sincronizado');
       expect(await visible(p, '#bloqueo')).toBe(false);
       expect(await claves(p)).toEqual(['boveda']);
 
+      await verificar(false);
       await p.reload();
       await p.waitForSelector('#bloqueo', { visible: true });
+      expect(await texto(p, '#resumen-ultimos')).toBe('');
+      expect(await texto(p, '#bloqueo-mensaje')).toBe('');
+      await p.click('#bloqueo-llave');
+      await p.waitForFunction(() => document.querySelector('#bloqueo-mensaje')!.textContent!.includes('No se confirmó'));
       await p.click('#bloqueo summary');
       await p.type('#bloqueo-codigo', 'AAAA');
       await tocar(p, '#bloqueo-form', 'Entrar');

@@ -9,6 +9,12 @@ export function desbloquear({ contenido, ...cabecera }: Boveda): Promise<Uint8Ar
   const mensaje = $('bloqueo-mensaje');
   $('bloqueo').hidden = false;
   return new Promise((ok) => {
+    let pedido: AbortController | undefined;
+    const conLlave = async () => {
+      pedido?.abort();
+      pedido = new AbortController();
+      return claveConLlave(cabecera, await pedirSecreto(cabecera.credencial, cabecera.sal, pedido.signal));
+    };
     const intentar = async (clave: () => Promise<CryptoKey>, fallo: (e: unknown) => string) => {
       mensaje.textContent = '';
       try {
@@ -20,12 +26,13 @@ export function desbloquear({ contenido, ...cabecera }: Boveda): Promise<Uint8Ar
         ok(bytes);
       } catch (e) { mensaje.textContent = fallo(e); }
     };
-    $('bloqueo-llave').onclick = () => intentar(
-      async () => claveConLlave(cabecera, await pedirSecreto(cabecera.credencial, cabecera.sal)), mensajeDeLlave);
+    $('bloqueo-llave').onclick = () => intentar(conLlave, mensajeDeLlave);
     $('bloqueo-form').onsubmit = (ev) => {
       ev.preventDefault();
+      pedido?.abort();
       void intentar(() => claveConCodigo(cabecera, $<HTMLInputElement>('bloqueo-codigo').value), () => 'Ese código no es correcto.');
     };
+    void intentar(conLlave, () => '');
   });
 }
 

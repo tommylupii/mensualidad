@@ -1,8 +1,7 @@
 # Pendientes
 
 ## Dónde quedamos
-29/12/2026: las transferencias de otro banco cuentan como ingreso (con interruptor en Ajustes) y la
-carpeta de respaldos se lee de `.env`. Todo está en `main`.
+01/01/2027: cifrado opcional con Face ID (Ajustes → Seguridad). Falta confirmar en el iPhone que funciona.
 
 ## Problemas conocidos
 Ninguno anotado.

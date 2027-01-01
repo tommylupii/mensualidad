@@ -16,6 +16,9 @@ PWA personal para llevar el registro de gastos e ingresos desde Mercado Pago. Lo
 
 - Sin comentarios en el código.
 - Todo texto de terceros (descripciones de pagos) se muestra con `textContent`, nunca con `innerHTML`.
+- El cifrado con Face ID es opcional (WebAuthn PRF + AES-GCM). Sin cifrar, la base está en la clave `db` de IndexedDB; cifrada, en `boveda`, que siempre manda. La clave de datos se envuelve con la llave y con un código de recuperación.
+- Face ID necesita HTTPS: no se puede probar con `npm run telefono`, solo en `localhost` o en la app publicada.
+- Las pruebas del navegador usan una fecha fija.
 - La política de seguridad del navegador solo permite conectarse a la propia app y a `api.mercadopago.com`.
 - El token de Mercado Pago nunca va en el código, en un commit, en una copia exportada ni en el chat.
 - No mezclar monedas en los totales.

@@ -1,7 +1,7 @@
 import { app } from '../contexto';
 import * as bd from '../db';
 import { $, crear, crearVacio, etiquetaDia, nombreMes, plataCorta } from '../dom';
-import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, mesDe, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
+import { agruparPorDia, coincideCategoria, coincideTexto, cuenta, enRango, mesDe, mesMasViejo, SIN_CATEGORIA, tipoDe, totales, type Movimiento } from '../logica';
 import { abrirDetalle } from './detalle';
 import { periodoActual } from './periodo';
 import { filaMovimiento } from './fila';
@@ -70,7 +70,7 @@ export function dibujarMovimientos() {
   const todos = bd.listar(app.db).filter(cuenta);
   const actual = mesDe(new Date().toISOString());
   const nombres = new Map(bd.listarCategorias(app.db).map((c) => [c.id, c.nombre]));
-  const masViejo = todos.length ? mesDe(todos[todos.length - 1].fecha) : actual;
+  const masViejo = mesMasViejo(todos, actual);
 
   $('mes-rotulo').textContent = nombreMes(mesComoFecha(estado.mes));
   $<HTMLButtonElement>('mes-anterior').disabled = estado.mes <= masViejo;

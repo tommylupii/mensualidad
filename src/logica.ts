@@ -490,3 +490,6 @@ export function netoPorMes(ingresos: Gasto[], gastos: Gasto[], ultimoMes: Date, 
     return { desde, hasta, total: (suma(ingresos, desde, hasta) - suma(gastos, desde, hasta)) / 100 };
   });
 }
+
+export const mesMasViejo = (movs: readonly Movimiento[], actual: string) =>
+  movs.reduce((menor, m) => (mesDe(m.fecha) < menor ? mesDe(m.fecha) : menor), actual);

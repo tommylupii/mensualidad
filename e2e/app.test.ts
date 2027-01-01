@@ -2504,6 +2504,26 @@ suite('app en el navegador', () => {
     } finally { await cerrar(); }
   });
 
+  it('muestra la última sincronización y deja ir a meses anteriores aunque haya movimientos nuevos', async () => {
+    const extras: object[] = [];
+    const { p, cerrar } = await abrir(extras);
+    try {
+      await p.goto(url);
+      await estado(p, 'Cargá tu token');
+      expect(await visible(p, '#ultima-sync')).toBe(false);
+      await conectar(p);
+      expect(await texto(p, '#ultima-sync')).toMatch(/^Última sincronización: Hoy, \d{2}:\d{2}$/);
+      extras.push(pago(99, 0, { description: 'Recién llegado' }));
+      await p.click('#sincronizar');
+      await p.waitForFunction(() => document.getElementById('lista')!.textContent!.includes('Recién llegado'));
+      await ir(p, 'movs');
+      await p.click('#filtros-abrir');
+      await tocar(p, '#hoja-filtros', 'Mes');
+      await tocar(p, '#hoja-filtros', 'Listo');
+      expect(await p.$eval('#mes-anterior', (b) => (b as HTMLButtonElement).disabled)).toBe(false);
+    } finally { await cerrar(); }
+  });
+
   it('si el teléfono no permite cifrar, deja los datos como estaban', async () => {
     const { p, cerrar } = await abrir();
     try {

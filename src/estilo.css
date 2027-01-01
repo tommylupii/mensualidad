@@ -360,3 +360,4 @@ dialog.hoja-formulario .fila-papelera > span:first-child, .fila-papelera > span:
 #bloqueo h2, #bloqueo p { margin: 0; }
 #bloqueo input { width: 100%; box-sizing: border-box; margin-top: 10px; }
 .codigo { font-family: ui-monospace, monospace; font-size: 18px; text-align: center; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+#ultima-sync { margin: 0; padding: 0 20px; font-size: 13px; }

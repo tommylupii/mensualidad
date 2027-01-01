@@ -5,7 +5,7 @@ import { cargarArchivo, cargarBoveda } from './almacen';
 import { app, error, estado, limpiarEstado, persistir } from './contexto';
 import * as bd from './db';
 import { desbloquear, iniciarCifrado } from './vistas/cifrado';
-import { $ } from './dom';
+import { $, etiquetaDia, horaDe } from './dom';
 import { preferencias, usuarioDesdeToken } from './logica';
 import { sincronizar, sincronizarAlVolver } from './sincronizar';
 import { dibujarCategorias, iniciarAjustes } from './vistas/ajustes';
@@ -31,6 +31,7 @@ function dibujarTodo() {
   const y = window.scrollY;
   preferencias.cargasBancariasIngreso = app.db ? bd.leer(app.db, 'cargas_ingreso') !== '0' : true;
   if (actualizarPeriodos(app.db, new Date()) || vaciarPapeleraVieja(app.db, new Date())) void persistir();
+  dibujarUltimaSync();
   dibujarResumen();
   dibujarDeudas();
   dibujarMovimientos();
@@ -42,6 +43,13 @@ function dibujarTodo() {
   dibujarReglas();
   repintarDetalle();
   window.scrollTo(0, y);
+}
+
+function dibujarUltimaSync() {
+  const ultima = bd.leer(app.db, 'ultima');
+  const cuando = ultima ? new Date(ultima) : null;
+  $('ultima-sync').hidden = !cuando;
+  $('ultima-sync').textContent = cuando ? `Última sincronización: ${etiquetaDia(cuando)}, ${horaDe(cuando)}` : '';
 }
 
 const TITULOS: Record<string, string> = { resumen: 'Resumen', movs: 'Movimientos', graf: 'Gráficos', metas: 'Metas', ajustes: 'Ajustes' };

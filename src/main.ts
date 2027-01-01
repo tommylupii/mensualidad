@@ -1,9 +1,10 @@
 import initSqlJs from 'sql.js';
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import './estilo.css';
-import { cargarArchivo } from './almacen';
+import { cargarArchivo, cargarBoveda } from './almacen';
 import { app, error, estado, limpiarEstado, persistir } from './contexto';
 import * as bd from './db';
+import { desbloquear, iniciarCifrado } from './vistas/cifrado';
 import { $ } from './dom';
 import { preferencias, usuarioDesdeToken } from './logica';
 import { sincronizar, sincronizarAlVolver } from './sincronizar';
@@ -58,7 +59,8 @@ function mostrar(vista: string) {
 
 async function iniciar() {
   const SQL = await initSqlJs({ locateFile: () => wasm });
-  app.db = new SQL.Database(await cargarArchivo());
+  const boveda = await cargarBoveda();
+  app.db = new SQL.Database(boveda ? await desbloquear(boveda) : await cargarArchivo());
   if (bd.preparar(app.db)) await persistir();
   void navigator.storage?.persist?.();
   $<HTMLInputElement>('usuario').value = bd.leer(app.db, 'usuario');
@@ -80,6 +82,7 @@ async function iniciar() {
   iniciarTopes();
   iniciarManual();
   iniciarCategorizar();
+  iniciarCifrado();
   document.querySelectorAll<HTMLButtonElement>('#barra button').forEach((b) => { b.onclick = () => mostrar(b.dataset.vista!); });
   app.irA = mostrar;
   iniciarGraficos();

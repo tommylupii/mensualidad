@@ -355,3 +355,8 @@ dialog.hoja-formulario .fila-papelera > span:first-child, .fila-papelera > span:
 .fila-papelera .enlace { flex: none; margin: 0; padding: 0; }
 .papelera-antiguos { margin: 4px 16px 16px; }
 .papelera-antiguos .nota-reglas { margin: 8px 0 0; }
+#bloqueo { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 2rem 1.5rem; background: var(--fondo); text-align: center; overflow-y: auto; }
+#bloqueo[hidden] { display: none; }
+#bloqueo h2, #bloqueo p { margin: 0; }
+#bloqueo input { width: 100%; box-sizing: border-box; margin-top: 10px; }
+.codigo { font-family: ui-monospace, monospace; font-size: 18px; text-align: center; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }

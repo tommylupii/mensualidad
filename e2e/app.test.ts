@@ -1705,7 +1705,7 @@ suite('app en el navegador', () => {
       await conectar(p);
       await ir(p, 'ajustes');
       const titulos = await p.$$eval('#vista-ajustes h2', (hs) => hs.map((h) => h.textContent!.replace('+', '').trim()));
-      expect(titulos).toEqual(['Mercado Pago', 'Datos', 'Resumen', 'Categorías', 'Eliminados recientemente', 'Reglas']);
+      expect(titulos).toEqual(['Mercado Pago', 'Seguridad', 'Datos', 'Resumen', 'Categorías', 'Eliminados recientemente', 'Reglas']);
       expect(await p.$eval('#importar', (i) => (i as HTMLInputElement).hidden)).toBe(true);
       const [selector] = await Promise.all([p.waitForFileChooser(), p.click('#restaurar')]);
       await selector.cancel();
@@ -2438,6 +2438,80 @@ suite('app en el navegador', () => {
       expect(await p.$$eval('#cats small', (s) => s.map((x) => x.textContent))).toEqual([expect.stringContaining('1.234')]);
       await ir(p, 'resumen');
       expect(await visible(p, '#resumen-pendientes')).toBe(false);
+    } finally { await cerrar(); }
+  });
+
+  const autenticador = async (p: Page, hasPrf: boolean) => {
+    const cdp = await p.createCDPSession();
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
+      protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true,
+      hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf,
+    } });
+  };
+  const claves = (p: Page) => p.evaluate(() => new Promise<string[]>((listo) => {
+    const r = indexedDB.open('mensualidad', 1);
+    r.onsuccess = () => {
+      const pedido = r.result.transaction('archivos').objectStore('archivos').getAllKeys();
+      pedido.onsuccess = () => { r.result.close(); listo(pedido.result.map(String)); };
+    };
+  }));
+
+  it('cifra con Face ID, pide desbloquear al volver y entra con la llave o el código', async () => {
+    const { p, problemas, cerrar } = await abrir();
+    try {
+      await autenticador(p, true);
+      await conectar(p);
+      await ir(p, 'ajustes');
+      await p.click('#cifrado-activar');
+      await tocar(p, '#hoja-cifrado', 'Continuar');
+      await tocar(p, '#hoja-cifrado', 'Confirmar');
+      await p.waitForSelector('#hoja-cifrado .codigo');
+      const codigo = await texto(p, '#hoja-cifrado .codigo');
+      expect(await claves(p)).toEqual(['db']);
+      await tocar(p, '#hoja-cifrado', 'Ya lo guardé');
+      await cerrada(p, 'hoja-cifrado');
+      expect(await claves(p)).toEqual(['boveda']);
+
+      await p.reload();
+      await p.waitForSelector('#bloqueo', { visible: true });
+      expect(await texto(p, '#resumen-ultimos')).toBe('');
+      await p.click('#bloqueo-llave');
+      await estado(p, 'Sincronizado');
+      expect(await visible(p, '#bloqueo')).toBe(false);
+      expect(await claves(p)).toEqual(['boveda']);
+
+      await p.reload();
+      await p.waitForSelector('#bloqueo', { visible: true });
+      await p.click('#bloqueo summary');
+      await p.type('#bloqueo-codigo', 'AAAA');
+      await tocar(p, '#bloqueo-form', 'Entrar');
+      await p.waitForFunction(() => document.querySelector('#bloqueo-mensaje')!.textContent!.includes('no es correcto'));
+      await p.$eval('#bloqueo-codigo', (i) => { (i as HTMLInputElement).value = ''; });
+      await p.type('#bloqueo-codigo', codigo);
+      await tocar(p, '#bloqueo-form', 'Entrar');
+      await estado(p, 'Sincronizado');
+
+      await ir(p, 'ajustes');
+      p.once('dialog', (d) => void d.accept());
+      await p.click('#cifrado-desactivar');
+      await estado(p, 'Cifrado desactivado');
+      expect(await claves(p)).toEqual(['db']);
+      expect(problemas).toEqual([]);
+    } finally { await cerrar(); }
+  });
+
+  it('si el teléfono no permite cifrar, deja los datos como estaban', async () => {
+    const { p, cerrar } = await abrir();
+    try {
+      await autenticador(p, false);
+      await conectar(p);
+      await ir(p, 'ajustes');
+      await p.click('#cifrado-activar');
+      await tocar(p, '#hoja-cifrado', 'Continuar');
+      await tocar(p, '#hoja-cifrado', 'Confirmar');
+      await p.waitForFunction(() => document.querySelector('#hoja-cifrado .error')!.textContent!.includes('no permite cifrar'));
+      expect(await claves(p)).toEqual(['db']);
     } finally { await cerrar(); }
   });
 });

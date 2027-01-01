@@ -175,6 +175,13 @@
       <div class="fila"><button id="olvidar" class="peligro" disabled>Borrar el token de este teléfono</button></div>
     </div>
 
+    <h2 class="titulo-grupo">Seguridad</h2>
+    <div class="grupo">
+      <div class="fila"><button id="cifrado-activar" disabled>Activar Face ID</button>
+        <button id="cifrado-desactivar" class="peligro" hidden>Desactivar Face ID y quitar el cifrado</button></div>
+    </div>
+    <p id="cifrado-estado" class="suave nota-reglas"></p>
+
     <h2 class="titulo-grupo">Datos</h2>
     <div class="grupo">
       <div class="fila"><button id="exportar" disabled>Exportar copia</button></div>
@@ -236,6 +243,21 @@
   <dialog id="hoja-deuda" class="hoja-formulario" aria-label="Deuda"></dialog>
   <dialog id="hoja-deudas" class="hoja-formulario" aria-label="Deudas"></dialog>
   <dialog id="hoja-revision" class="hoja-formulario" aria-label="Revisar traspaso"></dialog>
+
+  <dialog id="hoja-cifrado" class="hoja-formulario" aria-label="Activar Face ID"></dialog>
+
+  <div id="bloqueo" hidden>
+    <h2>Mensualidad está bloqueada</h2>
+    <button id="bloqueo-llave" class="boton">Desbloquear con Face ID</button>
+    <p id="bloqueo-mensaje" class="suave" role="alert"></p>
+    <details>
+      <summary>No puedo usar Face ID</summary>
+      <form id="bloqueo-form">
+        <input id="bloqueo-codigo" type="text" placeholder="Código de recuperación" aria-label="Código de recuperación" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="boton secundario">Entrar con el código</button>
+      </form>
+    </details>
+  </div>
 
   <nav id="barra" aria-label="Secciones">
     <button data-vista="resumen" aria-current="page">
